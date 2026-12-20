@@ -47,6 +47,16 @@ ul,ol{margin:4px 0;padding-left:20px}li{margin:4px 0}
 .sez.road{background:color-mix(in srgb,var(--acc) 9%,var(--card))}
 .sez h3{margin-top:0}
 .road ol{list-style:none;padding:0;counter-reset:r}
+.road summary{cursor:pointer;list-style:none}.road summary::-webkit-details-marker{display:none}
+.road summary::after{content:' ▸';color:var(--acc);font-weight:700}.road details[open]>summary::after{content:' ▾'}
+.road .n{font-size:12px;color:var(--mut);white-space:nowrap}
+.road ul.sub{list-style:none;margin:8px 0 2px;padding:0 0 0 4px;border-left:3px solid color-mix(in srgb,var(--acc) 40%,transparent)}
+.road ul.sub li{counter-increment:none;grid-template-columns:minmax(0,1fr) auto;margin:5px 0;padding-left:10px;font-size:14.5px}
+.road ul.sub li::before{content:none}
+.pill.flag{background:#ffe7d6;color:#a33a00}.pill.flag2{background:#e3ecff;color:#1d4fb8}
+.avv{background:#fff1e6;border-left:4px solid var(--acc);padding:8px 12px;border-radius:8px;margin:0 0 12px;color:#5a2a00}
+.avv.a2{background:#eaf1ff;border-color:#2f6fde;color:#173a80}
+@media (prefers-color-scheme:dark){.pill.flag{background:#4a2410;color:#ffc9a6}.pill.flag2{background:#16264a;color:#b8ccff}.avv{background:#3a1f0c;color:#ffd9bd}.avv.a2{background:#14223f;color:#c9d8ff}}
 .road li{counter-increment:r;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:start;margin:8px 0}
 .road li::before{content:counter(r);width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center}
 code{font-size:.88em;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
@@ -142,9 +152,10 @@ function leggi(md) {
 }
 const testo = (s, nome) => (s.sezioni[Object.keys(s.sezioni).find(k => k.toLowerCase().startsWith(nome))] || []).filter(r => r.trim() && !r.trim().startsWith('<!--')).join(' ');
 
-function scrivi(s, b) {
+function scrivi(s, b, timbro) {
   const una = t => String(t || '').replace(/\s+/g, ' ').trim();
-  const meta = s.meta.map(([k, v]) => v === null ? k : k === 'priorita' ? `priorita: ${b.priorita}` : `${k}: ${v}`);
+  const meta = s.meta.map(([k, v]) => v === null ? k : k === 'priorita' ? `priorita: ${b.priorita}` : k === 'modificato_pannello' && timbro ? `modificato_pannello: ${timbro}` : `${k}: ${v}`);
+  if (timbro && !s.meta.some(([k]) => k === 'modificato_pannello')) meta.push(`modificato_pannello: ${timbro}`);
   const out = ['---', ...meta, '---', '', '# ' + s.titolo, ''];
   for (const sez of s.ordine) {
     const low = sez.toLowerCase();
@@ -191,14 +202,29 @@ function md(righe, road) {
   for (const r of righe) {
     const t = r.trim();
     if (!t || t.startsWith('<!--')) { cur = null; continue; }
+    const sub = r.match(/^\s{2,}[-*]\s+(.*)/);
+    if (sub && cur && cur.tipo !== 'p' && cur.voci.length) { cur.voci[cur.voci.length - 1].sub.push(sub[1]); continue; }
     const ul = t.match(/^-\s+(.*)/), ol = t.match(/^\d+\.\s+(.*)/);
-    if (ul || ol) { const tipo = ul ? 'ul' : 'ol'; if (!cur || cur.tipo !== tipo) { cur = {tipo, voci: []}; blocchi.push(cur); } cur.voci.push((ul || ol)[1]); }
+    if (ul || ol) { const tipo = ul ? 'ul' : 'ol'; if (!cur || cur.tipo !== tipo) { cur = {tipo, voci: []}; blocchi.push(cur); } cur.voci.push({t: (ul || ol)[1], sub: []}); }
     else if (cur && cur.tipo === 'p') cur.testo += ' ' + t;
     else { cur = {tipo: 'p', testo: t}; blocchi.push(cur); }
   }
+  const add = t => `<button class="b add" data-a="road" data-t="${esc(t)}" title="Aggiungi ai tuoi obiettivi">+ obiettivi</button>`;
+  let k = 0;
   return blocchi.map(b => b.tipo === 'p' ? `<p>${inl(b.testo)}</p>` :
-    `<${b.tipo}>${b.voci.map(v => road && b.tipo === 'ol' ? `<li><span>${inl(v)}</span><button class="b add" data-a="road" data-t="${esc(v)}">+ obiettivi</button></li>` : `<li>${inl(v)}</li>`).join('')}</${b.tipo}>`).join('');
+    `<${b.tipo}>${b.voci.map(v => {
+      if (road && b.tipo === 'ol') {
+        const id = 'r' + (k++);
+        if (!v.sub.length) return `<li><span>${inl(v.t)}</span>${add(v.t)}</li>`;
+        return `<li><details data-r="${id}"${aperteRoad.has(aperto + id) ? ' open' : ''}><summary>${inl(v.t)} <span class="n">${v.sub.length} passi</span></summary>
+          <ul class="sub">${v.sub.map(x => `<li><span>${inl(x)}</span>${add(x)}</li>`).join('')}</ul></details>${add(v.t)}</li>`;
+      }
+      return `<li>${inl(v.t)}${v.sub.length ? `<ul>${v.sub.map(x => `<li>${inl(x)}</li>`).join('')}</ul>` : ''}</li>`;
+    }).join('')}</${b.tipo}>`).join('');
 }
+const aperteRoad = new Set();
+document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.r) { d.open ? aperteRoad.add(aperto + d.dataset.r) : aperteRoad.delete(aperto + d.dataset.r); } }, true);
+const daRecepire = s => !!s.meta_o.modificato_pannello && s.meta_o.modificato_pannello > (s.meta_o.recepito || '');
 
 function disegna() {
   const li = a => (a && a.length ? a : ['Niente.']).map(t => `<li>${esc(t)}</li>`).join('');
@@ -216,7 +242,7 @@ function disegna() {
     return `<div class="prj${n === aperto ? ' open' : ''}" style="--c:${colore(area(n))}" id="p-${esc(n)}">
       <button data-apri="${esc(n)}" aria-expanded="${n === aperto}">
         <span><span class="nome">${esc(s.titolo)}</span><br>
-          <span class="pill area">${esc(area(n))}</span><span class="pill pri-${esc(pri)}">priorità ${esc(PRI_T[pri] || pri)}</span><span class="mut">${esc(quando)}</span></span>
+          <span class="pill area">${esc(area(n))}</span><span class="pill pri-${esc(pri)}">priorità ${esc(PRI_T[pri] || pri)}</span>${daRecepire(s) ? '<span class="pill flag">✎ da recepire</span>' : ''}${x?.stato_vecchio ? '<span class="pill flag2">↻ stato da aggiornare</span>' : ''}<span class="mut">${esc(quando)}</span></span>
         <span class="ring" style="--p:${pc}" title="${f} voci fatte su ${t}"><span>${f}/${t}</span></span></button>
       ${n === aperto ? corpo(n) : ''}</div>`;
   }).join('') || '<p class="mut">Nessun progetto in quest\'area.</p>';
@@ -226,8 +252,10 @@ function corpo(n) {
   const s = schede[n].s, x = extra?.progetti?.[n];
   const sola = Object.keys(s.sezioni).filter(k => { const l = k.toLowerCase(); return l !== 'obiettivi' && !l.startsWith('vincoli'); });
   const classe = k => { const l = k.toLowerCase(); return l.startsWith('descr') ? 'descr' : l.startsWith('stato') ? 'stato' : l.startsWith('road') ? 'road' : 'descr'; };
-  return `<div class="body">
-    ${sola.map(k => `<div class="sez ${classe(k)}"><h3>${esc(k.toUpperCase())}${classe(k) === 'stato' && s.meta_o.stato_aggiornato ? ` · aggiornato il ${esc(s.meta_o.stato_aggiornato.split('-').reverse().join('/'))}` : ''}</h3>${md(s.sezioni[k], classe(k) === 'road') || '<p class="mut">Ancora da scrivere: lo farà Claude quando studia il progetto.</p>'}</div>`).join('')}
+  const avvisi = (daRecepire(s) ? `<p class="avv">✎ Hai modificato questa scheda il ${esc(s.meta_o.modificato_pannello.slice(0, 16).replace('T', ' alle '))}: Claude la recepisce all'inizio del prossimo turno, prima di qualsiasi altro lavoro.</p>` : '')
+    + (x?.stato_vecchio ? `<p class="avv a2">↻ Ci sono commit più recenti dello stato dell'arte: Claude lo aggiorna al prossimo turno.</p>` : '');
+  return `<div class="body">${avvisi}
+    ${sola.map(k => `<div class="sez ${classe(k)}"><h3>${esc(k.toUpperCase())}${classe(k) === 'road' ? ' <button class="b x" data-a="espandi" style="float:right">espandi tutto</button>' : ''}${classe(k) === 'stato' && s.meta_o.stato_aggiornato ? ` · aggiornato il ${esc(s.meta_o.stato_aggiornato.split('-').reverse().join('/'))}` : ''}</h3>${md(s.sezioni[k], classe(k) === 'road') || '<p class="mut">Ancora da scrivere: lo farà Claude quando studia il progetto.</p>'}</div>`).join('')}
     ${x?.branch?.length ? `<p class="mut">Lavoro di Claude da rivedere: ${esc(x.branch.join(', '))}</p>` : ''}
     <h3>PRIORITÀ</h3>
     <select id="e-pri" aria-label="Priorità">${PRI.map(p => `<option value="${p}"${p === bozza.priorita ? ' selected' : ''}>${PRI_T[p]}</option>`).join('')}</select>
@@ -262,6 +290,7 @@ document.addEventListener('click', async e => {
   const a = b.dataset.a, i = +b.dataset.o, j = +b.dataset.v, O = bozza.obiettivi;
   const su = (arr, k) => { if (k > 0) [arr[k - 1], arr[k]] = [arr[k], arr[k - 1]]; };
   if (a === 'salva') return salva();
+  if (a === 'espandi') { const ds = [...document.querySelectorAll('.road details')], apri = ds.some(d => !d.open); ds.forEach(d => d.open = apri); b.textContent = apri ? 'chiudi tutto' : 'espandi tutto'; return; }
   if (a === 'annulla') bozza = nuovaBozza(aperto);
   if (a === 'road') {
     const t = b.dataset.t, m = t.match(/\*\*([^*]+)\*\*/), voce = (m ? m[1] : t).replace(/[`*]/g, '').replace(/[.:]$/, '').trim();
@@ -292,8 +321,9 @@ document.addEventListener('input', e => {
 });
 
 async function salva() {
-  const n = aperto, d = schede[n], md = scrivi(d.s, bozza);
-  if (md === d.md) { msg('Nessuna modifica.'); return; }
+  const n = aperto, d = schede[n];
+  if (scrivi(d.s, bozza) === scrivi(d.s, nuovaBozza(n))) { msg('Nessuna modifica.'); return; }
+  const md = scrivi(d.s, bozza, new Date().toISOString().slice(0, 16) + 'Z');
   msg('Salvo su GitHub…');
   try {
     const r = await gh('progetti/' + n + '.md', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({message: `pannello: ${d.s.titolo} aggiornato dalla pagina`, content: b64enc(md), sha: d.sha})});
