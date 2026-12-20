@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Pannello dei progetti</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111,#eceef1);--mut:light-dark(#5b6068,#9aa0a8);--line:light-dark(#d3d5d9,#2d3035);--acc:#ff4f00;--soft:light-dark(#f4f5f6,#25282c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;font-weight:600;margin:4px 0 8px}
+h2{font-size:18px;font-weight:600;margin:0 0 8px}
+h3{font-size:15px;font-weight:600;margin:14px 0 6px;color:var(--mut)}
+p{margin:4px 0}.mut{color:var(--mut);font-size:14px}
+ul{margin:0;padding-left:18px}li{margin:3px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.top .box{margin:0}
+.big{font-size:36px;font-weight:600;line-height:1;margin-right:10px}
+.prj{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:10px 0;overflow:hidden}
+.prj>button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:14px 16px;cursor:pointer}
+.prj>button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.prj.open{border-color:var(--ink)}
+.dot{width:12px;height:12px;border-radius:50%}
+.dot.alta{background:var(--acc)}.dot.media{background:var(--ink)}.dot.bassa{border:2px solid var(--mut)}.dot.ferma{border:2px dashed var(--mut)}
+.meter{width:90px;height:6px;background:var(--line);border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}.meter i{display:block;height:100%;background:var(--ink)}
+.body{padding:0 16px 16px;border-top:1px solid var(--line)}
+.ro{background:var(--soft);border-radius:8px;padding:10px 12px}
+.ob{border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0}
+.line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.voce{display:grid;grid-template-columns:26px minmax(0,1fr) 96px auto;gap:6px;align-items:center;margin:6px 0}
+@media(max-width:560px){.voce{grid-template-columns:26px minmax(0,1fr) auto}.voce select{grid-column:2/3}}
+.voce.fatto input[type=text]{text-decoration:line-through;color:var(--mut)}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;min-height:22px;accent-color:var(--acc);margin:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.b{font:inherit;font-size:15px;min-height:44px;min-width:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.b:hover{border-color:var(--ink)}button.p{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button.x{padding:0;min-width:40px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.tag{font-size:13px;padding:1px 8px;border-radius:20px;background:var(--soft);border:1px solid var(--line)}
+#login .box{max-width:560px}
+.msg{font-size:14px;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<p class="mut">supervisione · pannello</p>
+<h1>I tuoi progetti</h1>
+
+<section id="login" hidden>
+  <div class="box">
+    <h2>Collega GitHub</h2>
+    <p>La pagina legge e salva le schede della repo privata <strong>supervisione</strong>. Serve un token GitHub che resta solo in questo browser.</p>
+    <p class="mut">Token "fine-grained" con accesso alla sola repo supervisione, permesso Contents: Read and write.</p>
+    <p style="margin-top:10px"><label for="tok" class="mut">Token</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"></p>
+    <div class="acts"><button class="b p" id="entra">Collega</button><span class="msg" id="lmsg"></span></div>
+  </div>
+</section>
+
+<section id="app" hidden>
+  <p class="mut" id="agg"></p>
+  <div class="top">
+    <div class="box"><h2><span class="big" id="nAsp">–</span>Aspetta te</h2><ul id="asp"></ul></div>
+    <div class="box"><h2>Prossimo lavoro di Claude</h2><ul id="pro"></ul></div>
+  </div>
+  <div id="lista"></div>
+  <div class="acts"><button class="b" id="ricarica">Ricarica</button><button class="b" id="esci">Scollega questo browser</button></div>
+</section>
+</main>
+
+<script>
+{
+const REPO = 'pietrofabbri/supervisione', API = 'https://api.github.com/repos/' + REPO + '/contents/';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PRI = ['alta','media','bassa','ferma'];
+const PRI_T = {alta:'alta', media:'media', bassa:'bassa', ferma:'in pausa'};
+const CHI = {claude:'Claude', pietro:'Io', auto:'Automatico'};
+let token = null, schede = {}, extra = null, aperto = null, bozza = null;
+
+try { token = localStorage.getItem('pannello-token'); } catch (e) {}
+
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')), c => c.charCodeAt(0)));
+const b64enc = s => { const b = new TextEncoder().encode(s); let t=''; b.forEach(x => t += String.fromCharCode(x)); return btoa(t); };
+
+async function gh(path, opt = {}) {
+  const r = await fetch(API + path, {...opt, headers: {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opt.headers || {})}, cache: 'no-store'});
+  if (!r.ok) { const e = new Error(r.status === 401 ? 'token non valido o scaduto' : r.status === 404 ? 'repo o file non trovati (il token vede la repo supervisione?)' : r.status === 409 ? 'la scheda è cambiata nel frattempo: ricarica' : 'errore ' + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+
+// --- scheda: Markdown <-> oggetto -------------------------------------------------
+function leggi(md) {
+  const s = {meta: [], titolo: '', sezioni: {}, ordine: [], obiettivi: [], vincoli: []};
+  let corpo = md;
+  const m = md.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  if (m) { s.meta = m[1].split('\n').map(r => { const i = r.indexOf(':'); return i < 0 ? [r, null] : [r.slice(0, i).trim(), r.slice(i + 1).trim()]; }); corpo = m[2]; }
+  let sez = null, ob = null;
+  for (const r of corpo.split('\n')) {
+    if (r.startsWith('# ')) { s.titolo = r.slice(2).trim(); continue; }
+    if (r.startsWith('## ')) { sez = r.slice(3).trim(); s.ordine.push(sez); s.sezioni[sez] = []; ob = null; continue; }
+    if (!sez) continue;
+    const low = sez.toLowerCase();
+    if (low === 'obiettivi') {
+      const t = r.match(/^###\s+(.*)/); if (t) { ob = {titolo: t[1].trim(), voci: []}; s.obiettivi.push(ob); continue; }
+      const v = r.match(/^\s*-\s+\[( |x|X)\]\s+(.*)/);
+      if (v && ob) { let testo = v[2].trim(), chi = 'claude'; if (testo.startsWith('Pietro:')) { chi = 'pietro'; testo = testo.slice(7).trim(); } else if (testo.startsWith('Auto:')) { chi = 'auto'; testo = testo.slice(5).trim(); } ob.voci.push({fatto: v[1] !== ' ', testo, chi}); }
+      continue;
+    }
+    if (low.startsWith('vincoli')) { if (r.startsWith('- ') && !r.startsWith('- Nessuno oltre')) s.vincoli.push(r.slice(2).trim()); continue; }
+    s.sezioni[sez].push(r);
+  }
+  s.meta_o = Object.fromEntries(s.meta.filter(x => x[1] !== null));
+  return s;
+}
+const testo = (s, nome) => (s.sezioni[Object.keys(s.sezioni).find(k => k.toLowerCase().startsWith(nome))] || []).filter(r => r.trim() && !r.trim().startsWith('<!--')).join(' ');
+
+function scrivi(s, b) {
+  const una = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const meta = s.meta.map(([k, v]) => v === null ? k : k === 'priorita' ? `priorita: ${b.priorita}` : `${k}: ${v}`);
+  const out = ['---', ...meta, '---', '', '# ' + s.titolo, ''];
+  for (const sez of s.ordine) {
+    const low = sez.toLowerCase();
+    if (low === 'obiettivi') {
+      out.push('## Obiettivi', '');
+      const obs = b.obiettivi.filter(o => una(o.titolo) || o.voci.some(v => una(v.testo)));
+      if (!obs.length) out.push('Nessuno.', '');
+      for (const o of obs) {
+        out.push('### ' + (una(o.titolo) || 'Senza titolo'), '');
+        for (const v of o.voci) if (una(v.testo)) out.push(`- [${v.fatto ? 'x' : ' '}] ${v.chi === 'pietro' ? 'Pietro: ' : v.chi === 'auto' ? 'Auto: ' : ''}${una(v.testo)}`);
+        out.push('');
+      }
+    } else if (low.startsWith('vincoli')) {
+      const vs = b.vincoli.split('\n').map(una).filter(Boolean);
+      out.push('## ' + sez, '', ...(vs.length ? vs.map(v => '- ' + v) : ['- Nessuno oltre a quelli del progetto.']), '');
+    } else {
+      const righe = [...s.sezioni[sez]]; while (righe.length && !righe[righe.length - 1].trim()) righe.pop();
+      out.push('## ' + sez, ...righe, '');
+    }
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+// --- caricamento -----------------------------------------------------------------
+async function carica() {
+  $('agg').textContent = 'Carico le schede…';
+  const elenco = await gh('progetti');
+  const files = elenco.filter(f => f.name.endsWith('.md'));
+  const lette = await Promise.all(files.map(f => gh('progetti/' + f.name).then(x => [f.name.slice(0, -3), {sha: x.sha, md: b64dec(x.content)}])));
+  schede = {}; for (const [n, d] of lette) schede[n] = {...d, s: leggi(d.md)};
+  try { const j = await gh('pannello.json'); extra = JSON.parse(b64dec(j.content)); } catch (e) { extra = null; }
+  disegna();
+}
+
+function avanz(s) { const v = s.obiettivi.flatMap(o => o.voci).filter(v => v.chi !== 'auto'); return [v.filter(x => x.fatto).length, v.length]; }
+
+function disegna() {
+  const li = a => (a && a.length ? a : ['Niente.']).map(t => `<li>${esc(t)}</li>`).join('');
+  $('agg').textContent = extra ? `Dati calcolati il ${extra.oggi.split('-').reverse().join('/')}. Le schede sono lette ora da GitHub.` : 'Schede lette ora da GitHub.';
+  $('nAsp').textContent = extra ? extra.aspetta.length : '–';
+  $('asp').innerHTML = li(extra?.aspetta); $('pro').innerHTML = li(extra?.prossimi);
+  const nomi = Object.keys(schede).sort((a, b) => PRI.indexOf(schede[a].s.meta_o.priorita) - PRI.indexOf(schede[b].s.meta_o.priorita) || schede[a].s.titolo.localeCompare(schede[b].s.titolo));
+  $('lista').innerHTML = nomi.map(n => {
+    const s = schede[n].s, pri = s.meta_o.priorita || 'bassa', [f, t] = avanz(s), x = extra?.progetti?.[n];
+    return `<div class="prj${n === aperto ? ' open' : ''}" id="p-${esc(n)}">
+      <button data-apri="${esc(n)}" aria-expanded="${n === aperto}"><span class="dot ${esc(pri)}"></span>
+        <span><strong>${esc(s.titolo)}</strong><br><span class="mut">priorità ${esc(PRI_T[pri] || pri)}${x?.ultimo_commit ? ` · ultimo commit ${x.giorni === 0 ? 'oggi' : x.giorni === 1 ? 'ieri' : x.giorni + ' giorni fa'}` : ''}</span></span>
+        <span class="mut">${f}/${t}<span class="meter"><i style="width:${t ? Math.round(100 * f / t) : 0}%"></i></span></span></button>
+      ${n === aperto ? corpo(n) : ''}</div>`;
+  }).join('');
+}
+
+function corpo(n) {
+  const s = schede[n].s, x = extra?.progetti?.[n];
+  return `<div class="body">
+    <h3>Descrizione</h3><div class="ro">${esc(testo(s, 'descrizione')) || '–'}</div>
+    <h3>Stato dell'arte${s.meta_o.stato_aggiornato ? ` <span class="mut">(aggiornato il ${esc(s.meta_o.stato_aggiornato.split('-').reverse().join('/'))})</span>` : ''}</h3><div class="ro">${esc(testo(s, 'stato')) || '–'}</div>
+    ${x?.branch?.length ? `<p class="mut" style="margin-top:8px">Lavoro di Claude da rivedere: ${esc(x.branch.join(', '))}</p>` : ''}
+    <h3>Priorità</h3>
+    <select id="e-pri" aria-label="Priorità">${PRI.map(p => `<option value="${p}"${p === bozza.priorita ? ' selected' : ''}>${PRI_T[p]}</option>`).join('')}</select>
+    <h3>Obiettivi</h3>
+    <p class="mut">Claude fa la prima voce aperta segnata "Claude", nell'ordine. Le voci "Io" sono tue.</p>
+    ${bozza.obiettivi.map((o, i) => `<div class="ob">
+      <div class="line"><input data-o="${i}" data-k="titolo" value="${esc(o.titolo)}" aria-label="Obiettivo" placeholder="Obiettivo">
+        <span style="display:flex;gap:4px"><button class="b x" data-a="osu" data-o="${i}" aria-label="Sposta su">↑</button><button class="b x" data-a="odel" data-o="${i}" aria-label="Elimina obiettivo">✕</button></span></div>
+      ${o.voci.map((v, j) => `<div class="voce${v.fatto ? ' fatto' : ''}">
+        <input type="checkbox" data-o="${i}" data-v="${j}" data-k="fatto"${v.fatto ? ' checked' : ''} aria-label="Fatta">
+        <input type="text" data-o="${i}" data-v="${j}" data-k="testo" value="${esc(v.testo)}" aria-label="Voce">
+        <select data-o="${i}" data-v="${j}" data-k="chi" aria-label="Chi la fa">${Object.entries(CHI).map(([k, t]) => `<option value="${k}"${k === v.chi ? ' selected' : ''}>${t}</option>`).join('')}</select>
+        <span style="display:flex;gap:4px"><button class="b x" data-a="vsu" data-o="${i}" data-v="${j}" aria-label="Sposta su">↑</button><button class="b x" data-a="vdel" data-o="${i}" data-v="${j}" aria-label="Elimina voce">✕</button></span></div>`).join('')}
+      <button class="b" data-a="vadd" data-o="${i}">+ voce</button></div>`).join('')}
+    <button class="b" data-a="oadd">+ obiettivo</button>
+    <h3>Vincoli <span class="mut">(uno per riga)</span></h3>
+    <textarea id="e-vin" style="width:100%;min-height:100px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:8px 10px" aria-label="Vincoli">${esc(bozza.vincoli)}</textarea>
+    <div class="acts"><button class="b p" data-a="salva">Salva su GitHub</button><button class="b" data-a="annulla">Annulla</button><span class="msg" id="msg" role="status"></span></div>
+  </div>`;
+}
+
+function nuovaBozza(n) { const s = schede[n].s; return {priorita: s.meta_o.priorita || 'bassa', obiettivi: s.obiettivi.map(o => ({titolo: o.titolo, voci: o.voci.map(v => ({...v}))})), vincoli: s.vincoli.join('\n')}; }
+const sporca = () => aperto && bozza && JSON.stringify(bozza) !== JSON.stringify(nuovaBozza(aperto));
+const msg = t => { const m = $('msg'); if (m) m.textContent = t; };
+
+document.addEventListener('click', async e => {
+  const ap = e.target.closest('[data-apri]');
+  if (ap) { const n = ap.dataset.apri; if (sporca() && n !== aperto) { msg('Salva o annulla prima di chiudere.'); return; } aperto = n === aperto ? null : n; bozza = aperto ? nuovaBozza(aperto) : null; disegna(); return; }
+  const b = e.target.closest('[data-a]'); if (!b || !bozza) return;
+  const a = b.dataset.a, i = +b.dataset.o, j = +b.dataset.v, O = bozza.obiettivi;
+  const su = (arr, k) => { if (k > 0) [arr[k - 1], arr[k]] = [arr[k], arr[k - 1]]; };
+  if (a === 'salva') return salva();
+  if (a === 'annulla') bozza = nuovaBozza(aperto);
+  if (a === 'oadd') O.push({titolo: '', voci: [{fatto: false, testo: '', chi: 'claude'}]});
+  if (a === 'osu') su(O, i);
+  if (a === 'odel') O.splice(i, 1);
+  if (a === 'vadd') O[i].voci.push({fatto: false, testo: '', chi: 'claude'});
+  if (a === 'vsu') su(O[i].voci, j);
+  if (a === 'vdel') O[i].voci.splice(j, 1);
+  disegna();
+});
+
+document.addEventListener('input', e => {
+  const t = e.target; if (!bozza) return;
+  if (t.id === 'e-pri') bozza.priorita = t.value;
+  else if (t.id === 'e-vin') bozza.vincoli = t.value;
+  else if (t.dataset.k) {
+    const val = t.type === 'checkbox' ? t.checked : t.value;
+    if (t.dataset.v !== undefined) bozza.obiettivi[+t.dataset.o].voci[+t.dataset.v][t.dataset.k] = val;
+    else bozza.obiettivi[+t.dataset.o][t.dataset.k] = val;
+    if (t.dataset.k === 'fatto') t.closest('.voce').classList.toggle('fatto', t.checked);
+  }
+  msg('Modifiche non salvate.');
+});
+
+async function salva() {
+  const n = aperto, d = schede[n], md = scrivi(d.s, bozza);
+  if (md === d.md) { msg('Nessuna modifica.'); return; }
+  msg('Salvo su GitHub…');
+  try {
+    const r = await gh('progetti/' + n + '.md', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({message: `pannello: ${d.s.titolo} aggiornato dalla pagina`, content: b64enc(md), sha: d.sha})});
+    schede[n] = {sha: r.content.sha, md, s: leggi(md)}; bozza = nuovaBozza(n); disegna();
+    msg('Salvato su GitHub. Claude lo userà dal prossimo turno.');
+  } catch (err) { msg('Non salvato: ' + err.message); }
+}
+
+async function avvia() {
+  if (!token) { $('login').hidden = false; $('app').hidden = true; return; }
+  $('login').hidden = true; $('app').hidden = false;
+  try { await carica(); } catch (err) {
+    $('agg').textContent = 'Non riesco a leggere le schede: ' + err.message + '.';
+    if (err.status === 401) { try { localStorage.removeItem('pannello-token'); } catch (e) {} token = null; $('login').hidden = false; $('lmsg').textContent = 'Il token non funziona più: inseriscine uno nuovo.'; }
+  }
+}
+$('entra').addEventListener('click', () => { const t = $('tok').value.trim(); if (!t) return; token = t; try { localStorage.setItem('pannello-token', t); } catch (e) {} $('tok').value = ''; avvia(); });
+$('ricarica').addEventListener('click', () => { if (sporca()) { msg('Salva o annulla prima di ricaricare.'); return; } aperto = null; bozza = null; avvia(); });
+$('esci').addEventListener('click', () => { try { localStorage.removeItem('pannello-token'); } catch (e) {} token = null; schede = {}; avvia(); });
+avvia();
+}
+</script>
+</body>
+</html>
