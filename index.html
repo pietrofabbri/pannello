@@ -9,49 +9,69 @@
 <title>Pannello dei progetti</title>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111,#eceef1);--mut:light-dark(#5b6068,#9aa0a8);--line:light-dark(#d3d5d9,#2d3035);--acc:#ff4f00;--soft:light-dark(#f4f5f6,#25282c)}
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ec,#121315);--card:light-dark(#fff,#1c1d21);--ink:light-dark(#16181d,#eef0f3);--mut:light-dark(#5d6470,#a0a7b2);--line:light-dark(#e2ded5,#2c2e34);--soft:light-dark(#f7f5f1,#24262b);--acc:#ff5a1f;
+--a1:#2f6fde;--a2:#d9473b;--a3:#7a4fd6;--a4:#1f9e6a;--a5:#e09b00;--a6:#14a3a3}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
-main{max-width:980px;margin:0 auto;padding:20px 16px 80px}
-h1{font-size:clamp(30px,5vw,44px);line-height:1.05;font-weight:600;margin:4px 0 8px}
+header{background:var(--ink);color:var(--bg);padding:26px 16px 0}
+header .in{max-width:1000px;margin:0 auto}
+header p{color:light-dark(#c9ccd3,#4a4f58);margin:0}
+.stripes{display:flex;height:8px;margin-top:22px}.stripes i{flex:1}
+main{max-width:1000px;margin:0 auto;padding:18px 16px 80px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:600;margin:6px 0 8px}
 h2{font-size:18px;font-weight:600;margin:0 0 8px}
-h3{font-size:15px;font-weight:600;margin:14px 0 6px;color:var(--mut)}
-p{margin:4px 0}.mut{color:var(--mut);font-size:14px}
-ul{margin:0;padding-left:18px}li{margin:3px 0}
-.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
-.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
-.top .box{margin:0}
-.big{font-size:36px;font-weight:600;line-height:1;margin-right:10px}
-.prj{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:10px 0;overflow:hidden}
-.prj>button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:14px 16px;cursor:pointer}
+h3{font-size:13px;font-weight:600;margin:16px 0 6px;color:var(--mut);letter-spacing:.02em}
+p{margin:6px 0}.mut{color:var(--mut);font-size:14px}
+ul,ol{margin:4px 0;padding-left:20px}li{margin:4px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:-4px}
+.top .box{margin:0}.top .box:first-child{border-top:5px solid var(--acc)}.top .box:last-child{border-top:5px solid var(--a1)}
+.big{font-size:38px;font-weight:600;line-height:1;margin-right:10px;color:var(--acc)}
+.filtri{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 6px}
+.chip{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:20px;border:2px solid var(--c,var(--line));background:var(--card);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--c,var(--ink));color:#fff;border-color:var(--c,var(--ink))}
+.prj{background:var(--card);border:1px solid var(--line);border-left:7px solid var(--c,var(--line));border-radius:14px;margin:10px 0;overflow:hidden}
+.prj>button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:14px 16px;cursor:pointer}
 .prj>button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.prj.open{border-color:var(--ink)}
-.dot{width:12px;height:12px;border-radius:50%}
-.dot.alta{background:var(--acc)}.dot.media{background:var(--ink)}.dot.bassa{border:2px solid var(--mut)}.dot.ferma{border:2px dashed var(--mut)}
-.meter{width:90px;height:6px;background:var(--line);border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}.meter i{display:block;height:100%;background:var(--ink)}
-.body{padding:0 16px 16px;border-top:1px solid var(--line)}
-.ro{background:var(--soft);border-radius:8px;padding:10px 12px}
-.ob{border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0}
+.prj.open{box-shadow:0 6px 24px light-dark(#0001,#0006)}
+.nome{font-size:18px;font-weight:600}
+.pill{display:inline-block;font-size:12.5px;font-weight:500;padding:1px 9px;border-radius:20px;margin:4px 6px 0 0;border:1px solid transparent}
+.area{background:color-mix(in srgb,var(--c) 14%,transparent);color:light-dark(color-mix(in srgb,var(--c) 75%,#000),color-mix(in srgb,var(--c) 70%,#fff))}
+.pri-alta{background:var(--acc);color:#fff}.pri-media{background:var(--a1);color:#fff}.pri-bassa{background:var(--soft);color:var(--mut);border-color:var(--line)}.pri-ferma{border:1px dashed var(--mut);color:var(--mut)}
+.ring{--p:0;width:48px;height:48px;border-radius:50%;background:conic-gradient(var(--c,var(--ink)) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center}
+.ring span{width:36px;height:36px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:12px;font-weight:600}
+.body{padding:2px 16px 18px}
+.sez{border-radius:10px;padding:12px 14px;margin:10px 0}
+.sez.descr{background:color-mix(in srgb,var(--c) 9%,var(--card))}
+.sez.stato{background:color-mix(in srgb,var(--a4) 10%,var(--card))}
+.sez.road{background:color-mix(in srgb,var(--acc) 9%,var(--card))}
+.sez h3{margin-top:0}
+.road ol{list-style:none;padding:0;counter-reset:r}
+.road li{counter-increment:r;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:start;margin:8px 0}
+.road li::before{content:counter(r);width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center}
+code{font-size:.88em;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+.ob{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:var(--soft)}
 .line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
-.voce{display:grid;grid-template-columns:26px minmax(0,1fr) 96px auto;gap:6px;align-items:center;margin:6px 0}
+.voce{display:grid;grid-template-columns:26px minmax(0,1fr) 104px auto;gap:6px;align-items:center;margin:6px 0}
 @media(max-width:560px){.voce{grid-template-columns:26px minmax(0,1fr) auto}.voce select{grid-column:2/3}}
 .voce.fatto input[type=text]{text-decoration:line-through;color:var(--mut)}
-input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-height:44px}
-input[type=checkbox]{width:22px;height:22px;min-height:22px;accent-color:var(--acc);margin:0}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;min-height:22px;accent-color:var(--a4);margin:0}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-button.b{font:inherit;font-size:15px;min-height:44px;min-width:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button.b:hover{border-color:var(--ink)}button.p{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button.b{font:inherit;font-size:15px;min-height:44px;min-width:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.b:hover{border-color:var(--ink)}button.p{background:var(--a4);color:#fff;border-color:var(--a4);font-weight:600}
 button.x{padding:0;min-width:40px}
+button.add{font-size:13px;min-height:36px;padding:0 10px;white-space:nowrap}
 .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.tag{font-size:13px;padding:1px 8px;border-radius:20px;background:var(--soft);border:1px solid var(--line)}
 #login .box{max-width:560px}
 .msg{font-size:14px;color:var(--mut)}
+@media(prefers-reduced-motion:no-preference){.prj{transition:box-shadow .2s}}
 </style>
 </head>
 <body>
+<header><div class="in"><p>supervisione · pannello</p><h1>I tuoi progetti</h1><p id="sotto">Cosa sono, a che punto sono, cosa viene dopo.</p></div>
+<div class="stripes"><i style="background:var(--a1)"></i><i style="background:var(--a2)"></i><i style="background:var(--a3)"></i><i style="background:var(--a4)"></i><i style="background:var(--a5)"></i><i style="background:var(--a6)"></i></div></header>
 <main>
-<p class="mut">supervisione · pannello</p>
-<h1>I tuoi progetti</h1>
 
 <section id="login" hidden>
   <div class="box">
@@ -69,6 +89,7 @@ button.x{padding:0;min-width:40px}
     <div class="box"><h2><span class="big" id="nAsp">–</span>Aspetta te</h2><ul id="asp"></ul></div>
     <div class="box"><h2>Prossimo lavoro di Claude</h2><ul id="pro"></ul></div>
   </div>
+  <div class="filtri" id="filtri" role="group" aria-label="Filtra per area"></div>
   <div id="lista"></div>
   <div class="acts"><button class="b" id="ricarica">Ricarica</button><button class="b" id="esci">Scollega questo browser</button></div>
 </section>
@@ -159,32 +180,58 @@ async function carica() {
 }
 
 function avanz(s) { const v = s.obiettivi.flatMap(o => o.voci).filter(v => v.chi !== 'auto'); return [v.filter(x => x.fatto).length, v.length]; }
+const AREE = {'Scuola e didattica':'--a1','Volta la carta':'--a2','Ricerca e servizi':'--a3','Benessere e pratica':'--a4','Conoscenza e strumenti':'--a5','Vita personale':'--a6'};
+const colore = a => AREE[a] ? `var(${AREE[a]})` : 'var(--mut)';
+let filtro = null;
+
+// Markdown minimo per le sezioni scritte da Claude: paragrafi, elenchi, grassetto, codice.
+const inl = t => esc(t).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+function md(righe, road) {
+  const blocchi = []; let cur = null;
+  for (const r of righe) {
+    const t = r.trim();
+    if (!t || t.startsWith('<!--')) { cur = null; continue; }
+    const ul = t.match(/^-\s+(.*)/), ol = t.match(/^\d+\.\s+(.*)/);
+    if (ul || ol) { const tipo = ul ? 'ul' : 'ol'; if (!cur || cur.tipo !== tipo) { cur = {tipo, voci: []}; blocchi.push(cur); } cur.voci.push((ul || ol)[1]); }
+    else if (cur && cur.tipo === 'p') cur.testo += ' ' + t;
+    else { cur = {tipo: 'p', testo: t}; blocchi.push(cur); }
+  }
+  return blocchi.map(b => b.tipo === 'p' ? `<p>${inl(b.testo)}</p>` :
+    `<${b.tipo}>${b.voci.map(v => road && b.tipo === 'ol' ? `<li><span>${inl(v)}</span><button class="b add" data-a="road" data-t="${esc(v)}">+ obiettivi</button></li>` : `<li>${inl(v)}</li>`).join('')}</${b.tipo}>`).join('');
+}
 
 function disegna() {
   const li = a => (a && a.length ? a : ['Niente.']).map(t => `<li>${esc(t)}</li>`).join('');
-  $('agg').textContent = extra ? `Dati calcolati il ${extra.oggi.split('-').reverse().join('/')}. Le schede sono lette ora da GitHub.` : 'Schede lette ora da GitHub.';
+  $('agg').textContent = extra ? `Dati calcolati il ${extra.oggi.split('-').reverse().join('/')}; schede lette ora da GitHub.` : 'Schede lette ora da GitHub.';
   $('nAsp').textContent = extra ? extra.aspetta.length : '–';
   $('asp').innerHTML = li(extra?.aspetta); $('pro').innerHTML = li(extra?.prossimi);
-  const nomi = Object.keys(schede).sort((a, b) => PRI.indexOf(schede[a].s.meta_o.priorita) - PRI.indexOf(schede[b].s.meta_o.priorita) || schede[a].s.titolo.localeCompare(schede[b].s.titolo));
+  const area = n => extra?.progetti?.[n]?.area || 'Altro';
+  const presenti = [...new Set(Object.keys(schede).map(area))].sort((a, b) => Object.keys(AREE).indexOf(a) - Object.keys(AREE).indexOf(b));
+  $('filtri').innerHTML = `<button class="chip" aria-pressed="${!filtro}" data-f="">Tutte</button>` + presenti.map(a => `<button class="chip" style="--c:${colore(a)}" aria-pressed="${filtro === a}" data-f="${esc(a)}">${esc(a)}</button>`).join('');
+  const nomi = Object.keys(schede).filter(n => !filtro || area(n) === filtro)
+    .sort((a, b) => PRI.indexOf(schede[a].s.meta_o.priorita) - PRI.indexOf(schede[b].s.meta_o.priorita) || schede[a].s.titolo.localeCompare(schede[b].s.titolo));
   $('lista').innerHTML = nomi.map(n => {
-    const s = schede[n].s, pri = s.meta_o.priorita || 'bassa', [f, t] = avanz(s), x = extra?.progetti?.[n];
-    return `<div class="prj${n === aperto ? ' open' : ''}" id="p-${esc(n)}">
-      <button data-apri="${esc(n)}" aria-expanded="${n === aperto}"><span class="dot ${esc(pri)}"></span>
-        <span><strong>${esc(s.titolo)}</strong><br><span class="mut">priorità ${esc(PRI_T[pri] || pri)}${x?.ultimo_commit ? ` · ultimo commit ${x.giorni === 0 ? 'oggi' : x.giorni === 1 ? 'ieri' : x.giorni + ' giorni fa'}` : ''}</span></span>
-        <span class="mut">${f}/${t}<span class="meter"><i style="width:${t ? Math.round(100 * f / t) : 0}%"></i></span></span></button>
+    const s = schede[n].s, pri = s.meta_o.priorita || 'bassa', [f, t] = avanz(s), x = extra?.progetti?.[n], pc = t ? Math.round(100 * f / t) : 0;
+    const quando = x?.ultimo_commit ? (x.giorni === 0 ? 'lavorato oggi' : x.giorni === 1 ? 'lavorato ieri' : `fermo da ${x.giorni} giorni`) : '';
+    return `<div class="prj${n === aperto ? ' open' : ''}" style="--c:${colore(area(n))}" id="p-${esc(n)}">
+      <button data-apri="${esc(n)}" aria-expanded="${n === aperto}">
+        <span><span class="nome">${esc(s.titolo)}</span><br>
+          <span class="pill area">${esc(area(n))}</span><span class="pill pri-${esc(pri)}">priorità ${esc(PRI_T[pri] || pri)}</span><span class="mut">${esc(quando)}</span></span>
+        <span class="ring" style="--p:${pc}" title="${f} voci fatte su ${t}"><span>${f}/${t}</span></span></button>
       ${n === aperto ? corpo(n) : ''}</div>`;
-  }).join('');
+  }).join('') || '<p class="mut">Nessun progetto in quest\'area.</p>';
 }
 
 function corpo(n) {
   const s = schede[n].s, x = extra?.progetti?.[n];
+  const sola = Object.keys(s.sezioni).filter(k => { const l = k.toLowerCase(); return l !== 'obiettivi' && !l.startsWith('vincoli'); });
+  const classe = k => { const l = k.toLowerCase(); return l.startsWith('descr') ? 'descr' : l.startsWith('stato') ? 'stato' : l.startsWith('road') ? 'road' : 'descr'; };
   return `<div class="body">
-    <h3>Descrizione</h3><div class="ro">${esc(testo(s, 'descrizione')) || '–'}</div>
-    <h3>Stato dell'arte${s.meta_o.stato_aggiornato ? ` <span class="mut">(aggiornato il ${esc(s.meta_o.stato_aggiornato.split('-').reverse().join('/'))})</span>` : ''}</h3><div class="ro">${esc(testo(s, 'stato')) || '–'}</div>
-    ${x?.branch?.length ? `<p class="mut" style="margin-top:8px">Lavoro di Claude da rivedere: ${esc(x.branch.join(', '))}</p>` : ''}
-    <h3>Priorità</h3>
+    ${sola.map(k => `<div class="sez ${classe(k)}"><h3>${esc(k.toUpperCase())}${classe(k) === 'stato' && s.meta_o.stato_aggiornato ? ` · aggiornato il ${esc(s.meta_o.stato_aggiornato.split('-').reverse().join('/'))}` : ''}</h3>${md(s.sezioni[k], classe(k) === 'road') || '<p class="mut">Ancora da scrivere: lo farà Claude quando studia il progetto.</p>'}</div>`).join('')}
+    ${x?.branch?.length ? `<p class="mut">Lavoro di Claude da rivedere: ${esc(x.branch.join(', '))}</p>` : ''}
+    <h3>PRIORITÀ</h3>
     <select id="e-pri" aria-label="Priorità">${PRI.map(p => `<option value="${p}"${p === bozza.priorita ? ' selected' : ''}>${PRI_T[p]}</option>`).join('')}</select>
-    <h3>Obiettivi</h3>
+    <h3>I TUOI OBIETTIVI</h3>
     <p class="mut">Claude fa la prima voce aperta segnata "Claude", nell'ordine. Le voci "Io" sono tue.</p>
     ${bozza.obiettivi.map((o, i) => `<div class="ob">
       <div class="line"><input data-o="${i}" data-k="titolo" value="${esc(o.titolo)}" aria-label="Obiettivo" placeholder="Obiettivo">
@@ -196,8 +243,8 @@ function corpo(n) {
         <span style="display:flex;gap:4px"><button class="b x" data-a="vsu" data-o="${i}" data-v="${j}" aria-label="Sposta su">↑</button><button class="b x" data-a="vdel" data-o="${i}" data-v="${j}" aria-label="Elimina voce">✕</button></span></div>`).join('')}
       <button class="b" data-a="vadd" data-o="${i}">+ voce</button></div>`).join('')}
     <button class="b" data-a="oadd">+ obiettivo</button>
-    <h3>Vincoli <span class="mut">(uno per riga)</span></h3>
-    <textarea id="e-vin" style="width:100%;min-height:100px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:8px 10px" aria-label="Vincoli">${esc(bozza.vincoli)}</textarea>
+    <h3>I TUOI VINCOLI <span class="mut">(uno per riga)</span></h3>
+    <textarea id="e-vin" style="min-height:100px" aria-label="Vincoli">${esc(bozza.vincoli)}</textarea>
     <div class="acts"><button class="b p" data-a="salva">Salva su GitHub</button><button class="b" data-a="annulla">Annulla</button><span class="msg" id="msg" role="status"></span></div>
   </div>`;
 }
@@ -207,6 +254,8 @@ const sporca = () => aperto && bozza && JSON.stringify(bozza) !== JSON.stringify
 const msg = t => { const m = $('msg'); if (m) m.textContent = t; };
 
 document.addEventListener('click', async e => {
+  const ch = e.target.closest('[data-f]');
+  if (ch) { if (sporca()) { msg('Salva o annulla prima di cambiare area.'); return; } filtro = ch.dataset.f || null; aperto = null; bozza = null; disegna(); return; }
   const ap = e.target.closest('[data-apri]');
   if (ap) { const n = ap.dataset.apri; if (sporca() && n !== aperto) { msg('Salva o annulla prima di chiudere.'); return; } aperto = n === aperto ? null : n; bozza = aperto ? nuovaBozza(aperto) : null; disegna(); return; }
   const b = e.target.closest('[data-a]'); if (!b || !bozza) return;
@@ -214,6 +263,12 @@ document.addEventListener('click', async e => {
   const su = (arr, k) => { if (k > 0) [arr[k - 1], arr[k]] = [arr[k], arr[k - 1]]; };
   if (a === 'salva') return salva();
   if (a === 'annulla') bozza = nuovaBozza(aperto);
+  if (a === 'road') {
+    const t = b.dataset.t, m = t.match(/\*\*([^*]+)\*\*/), voce = (m ? m[1] : t).replace(/[`*]/g, '').replace(/[.:]$/, '').trim();
+    let o = O.find(o => o.titolo === 'Dalla roadmap'); if (!o) { o = {titolo: 'Dalla roadmap', voci: []}; O.push(o); }
+    if (!o.voci.some(v => v.testo === voce)) o.voci.push({fatto: false, testo: voce, chi: 'claude'});
+    disegna(); msg('Aggiunta all\'obiettivo "Dalla roadmap": ricordati di salvare.'); return;
+  }
   if (a === 'oadd') O.push({titolo: '', voci: [{fatto: false, testo: '', chi: 'claude'}]});
   if (a === 'osu') su(O, i);
   if (a === 'odel') O.splice(i, 1);
