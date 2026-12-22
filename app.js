@@ -7,7 +7,10 @@ const DEL = { piena: ['Piena', 'Claude lavora su un branch e chiude da sé solo 
 const DEC = { prima: 'Prima', normale: 'Da decidere', dopo: 'Dopo', no: 'Lascia perdere', fatto: 'Già fatto' };
 const CHI = { claude: 'Claude', pietro: 'Io', auto: 'Auto' };
 const FONTE = { indicata: 'l’hai chiesta tu', prima: 'l’hai messa prima', seguito: 'passo successivo', obiettivo: 'dai tuoi obiettivi', dopo: 'l’hai messa dopo' };
+// Aperta dentro l'app del second brain (stessa origine, ?app=2b): usa il suo accesso, che non viene copiato, e i link esterni si aprono fuori.
+const DENTRO = new URLSearchParams(location.search).get('app') === '2b' && self !== parent;
 let token = null, schede = {}, bozze = {}, extra = null, storia = {}, vistePrg = {}, nomiViste = [];
+let tokenApp = false;   // il token è quello dell'app che ospita la pagina
 let filtro = { area: '', testo: '', mostra: '' }, decAperta = null, aperti = new Set(), stVista = { sel: null, filtro: '' }, disegnato = null, salvando = false;
 
 /* ---------- utilità ---------- */
@@ -161,7 +164,7 @@ function disegnaPanoramica() {
     <div class="filtri"><button data-area="">Tutte le aree</button>${(extra?.aree || []).map((a, i) => `<button data-area="${esc(a)}" style="--c:var(--a${i > 5 ? 9 : i})"><i></i>${esc(a)}</button>`).join('')}</div><div id="elenco"></div></div></section>
   <section class="band"><div class="in"><h2>Nuovo progetto</h2><p class="lead">Bastano un nome e cosa vuoi ottenere: al turno dopo Claude lo studia e scrive descrizione, stato dell'arte e roadmap.</p>
     <form id="f-nuovo" class="stretto"><label class="lbl" for="np-t">Nome</label><input id="np-t" maxlength="80"><label class="lbl" for="np-o">Output atteso: cosa deve esistere alla fine</label><textarea id="np-o"></textarea><p><button class="primo">Crea la scheda</button></p></form>
-    <p class="hint">${extra ? `Dati calcolati il ${esc(quando(extra.oggi))}. ` : 'Dati calcolati non disponibili. '}Schede lette ora da GitHub.</p><p><button data-a="ricarica">Ricarica</button> <button data-a="esci">Scollega questo browser</button></p></div></section></main>`;
+    <p class="hint">${extra ? `Dati calcolati il ${esc(quando(extra.oggi))}. ` : 'Dati calcolati non disponibili. '}Schede lette ora da GitHub.</p><p><button data-a="ricarica">Ricarica</button>${tokenApp ? '' : ' <button data-a="esci">Scollega questo browser</button>'}</p></div></section></main>`;
   disegnaElenco(); disegnato = '';
 }
 
@@ -382,10 +385,18 @@ async function avvia() {
   $('login').hidden = !!token; $('app').hidden = !token; disegnato = null; if (!token) return;
   $('app').innerHTML = '<p class="band">Leggo le schede da GitHub…</p>';
   try { if (Object.keys(bozze).length) conserva(); await carica(); vai(); } catch (e) {
+    if (e.status === 401 && tokenApp) { $('app').innerHTML = '<div class="band"><h2>Il token dell’app non funziona più</h2><p>Premi Esci nell’app e rientra con un token nuovo.</p></div>'; return; }
     if (e.status === 401) { try { localStorage.removeItem('pannello-token'); } catch (x) {} token = null; $('login').hidden = false; $('app').hidden = true; $('lmsg').textContent = 'Il token non funziona più: inseriscine uno nuovo.'; return; }
-    $('app').innerHTML = `<div class="band"><h2>Non riesco a leggere le schede</h2><p>${esc(e.message)}.</p><button data-a="ricarica">Riprova</button> <button data-a="esci">Cambia token</button></div>`;
+    $('app').innerHTML = `<div class="band"><h2>Non riesco a leggere le schede</h2><p>${esc(e.message)}.</p><button data-a="ricarica">Riprova</button>${tokenApp ? '' : ' <button data-a="esci">Cambia token</button>'}</div>`;
   }
 }
 try { token = localStorage.getItem('pannello-token'); } catch (e) {}
+if (DENTRO) {
+  // l'app dice quale token vede la repo supervisione: il suo (accesso=app) o quello già salvato qui
+  if (new URLSearchParams(location.search).get('accesso') === 'app') for (const a of [sessionStorage, localStorage]) {
+    try { const v = JSON.parse(a.getItem('2b-app:accesso') || 'null'); if (v?.token) { token = v.token; tokenApp = true; break; } } catch (e) {}
+  }
+  document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="http"]'); if (a) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } }, true);
+}
 avvia();
 })();

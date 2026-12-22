@@ -4,6 +4,10 @@ Pagina web del pannello dei progetti: https://pietrofabbri.github.io/pannello/
 
 Questa repo è pubblica e contiene **solo codice, nessun dato**. I dati stanno nella repo privata `pietrofabbri/supervisione`: la pagina li legge e li scrive con un token che chi la usa inserisce nel proprio browser. Uso, formato dei dati e viste speciali: `supervisione/docs/pagina-web.md`.
 
+## Dentro l'app del second brain
+
+La pagina si apre anche dentro [2b-app](https://github.com/pietrofabbri/2b-app) (rotta `#/supervisione`), in un riquadro della stessa origine con `?app=2b`. In quel caso i link esterni si aprono fuori dal riquadro e, con `accesso=app`, si usa il token dell'app (chiave `2b-app:accesso`) senza copiarlo. Se cambia il nome di quella chiave in 2b-app, va cambiato anche qui.
+
 ## File
 
 - `index.html`, `stile.css`: struttura e aspetto. Quando cambia un file, si alza il numero `?v=` in `index.html`, altrimenti il browser usa la copia vecchia.
