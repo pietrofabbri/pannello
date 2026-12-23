@@ -13,6 +13,7 @@
   }
   const scrivi = (p, ora) => J({ ...p, aggiornato: ora || p.aggiornato, voci: p.voci.map(v => ({ ...v, t: v.t.replace(/\s+/g, ' ').trim() })).filter(v => v.t || v.p) }, null, 1) + '\n';
   const contoDi = (p, n) => p.conti.some(c => c.id === p.progetti[n]) ? p.progetti[n] : p.conti[0].id;
+  const scelta = (p, n) => p.progetti[n] === 'auto' ? 'auto' : contoDi(p, n), puo = (p, n, c) => ['auto', c].includes(scelta(p, n));
   const turni = (p, g, c) => { const x = p.conti.find(y => y.id === c); if (!x || (x.dal && g < x.dal)) return 0; const k = p.turni[g]?.[c]; return Number.isInteger(k) ? k : x.orari.length; };
   /* tre versioni: dove ho cambiato io vale la mia, altrove quella su GitHub */
   function unisci(base, mio, loro) {
@@ -22,14 +23,17 @@
   }
   /* cosa succederà: le voci fissate riempiono i turni in ordine, quelle in più slittano, i turni liberi li riempie la coda di Claude */
   function previsione(p, lavori, adesso, giorni) {
-    const [oggi, ora] = adesso.split('T'), out = {}, coda = {}, resto = {}, aperte = v => v.s !== 'fatto' && v.s !== 'bloccato', fissate = new Set(p.voci.filter(aperte).map(v => v.p + '|' + v.t));
-    p.conti.forEach(c => { coda[c.id] = lavori.filter(([n, t]) => contoDi(p, n) === c.id && !fissate.has(n + '|' + t)).map(([n, t]) => ({ p: n, t })); resto[c.id] = p.voci.filter(v => v.c === c.id && v.g < oggi && aperte(v)).map(v => ({ v, da: v.g })); });
-    for (let i = 0; i < giorni; i++) { const g = piu(oggi, i); out[g] = {}; for (const c of p.conti) {
+    const [oggi, ora] = adesso.split('T'), out = {}, resto = {}, aperte = v => v.s !== 'fatto' && v.s !== 'bloccato', fissate = new Set(p.voci.filter(aperte).map(v => v.p + '|' + v.t));
+    const coda = lavori.filter(([n, t]) => !fissate.has(n + '|' + t)).map(([n, t]) => ({ p: n, t }));
+    p.conti.forEach(c => { resto[c.id] = p.voci.filter(v => v.c === c.id && v.g < oggi && aperte(v)).map(v => ({ v, da: v.g })); });
+    for (let i = 0; i < giorni; i++) { const g = piu(oggi, i), vuoti = []; out[g] = {}; for (const c of p.conti) {
       const tot = turni(p, g, c.id), passati = i ? 0 : Math.min(tot, c.orari.filter(o => o <= ora).length), n = tot - passati, lista = [...resto[c.id], ...p.voci.filter(v => v.c === c.id && v.g === g && aperte(v)).map(v => ({ v }))];
       const ora_ = k => c.orari[k + passati] || '', dentro = lista.slice(0, n).map((x, k) => ({ ...x, ora: ora_(k) })); resto[c.id] = lista.slice(n).map(x => ({ v: x.v, da: x.da || g }));
-      const libere = []; for (let k = dentro.length; k < n; k++) libere.push({ ora: ora_(k), ...(coda[c.id].shift() || {}) });
+      const libere = []; for (let k = dentro.length; k < n; k++) { const x = { ora: ora_(k) }; libere.push(x); vuoti.push([c.id, x]); }
       out[g][c.id] = { turni: tot, dentro, slittano: resto[c.id].filter(x => x.v.g === g).map(x => x.v.id), libere };
-    } }
+    }
+      vuoti.sort((a, b) => (a[1].ora || '~').localeCompare(b[1].ora || '~')).forEach(([c, x]) => { const k = coda.findIndex(l => puo(p, l.p, c)); if (k >= 0) Object.assign(x, coda.splice(k, 1)[0]); }); // in ordine di orario: chi è libero prima prende il primo lavoro
+    }
     return out;
   }
   /* cosa parte premendo "Fai partire ora": arretrati e lavori di oggi, poi il primo deciso per i prossimi giorni, poi la coda. null = oggi in pausa, {} = niente da fare */
@@ -37,8 +41,8 @@
     if (p.turni[oggi]?.[conto] === 0) return null;
     const a = p.voci.filter(v => v.c === conto && v.s !== 'fatto' && v.s !== 'bloccato'), i = v => a.indexOf(v), mie = a.filter(v => v.g <= oggi).sort((x, y) => (x.g === oggi) - (y.g === oggi) || i(x) - i(y));
     const v = mie[0] || [...a].sort((x, y) => x.g.localeCompare(y.g) || i(x) - i(y))[0]; if (v) return { p: v.p, t: v.t };
-    const l = lavori.find(([n]) => contoDi(p, n) === conto); return l ? { p: l[0], t: l[1] } : {};
+    const l = lavori.find(([n]) => puo(p, n, conto)); return l ? { p: l[0], t: l[1] } : {};
   }
-  const api = { subito, leggi, scrivi, unisci, previsione, turni, contoDi, piu, giornoOk, oraOk };
+  const api = { scelta, puo, subito, leggi, scrivi, unisci, previsione, turni, contoDi, piu, giornoOk, oraOk };
   if (typeof module !== 'undefined') module.exports = api; else radice.Piano = api;
 })(typeof self !== 'undefined' ? self : this);

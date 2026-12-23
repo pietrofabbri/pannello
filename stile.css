@@ -255,3 +255,8 @@ th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertic
 .suona{margin:0 0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.suona.aperto{display:block;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 12%,var(--bg));border-radius:16px;padding:12px 18px 16px;max-width:620px}.suona p{margin:4px 0}
 .lav.fatta,.lav.fatta *{text-decoration:none}.striscia button{overflow:hidden}.striscia i{max-width:22px}
 .chiC small.spento{color:var(--cor);font-weight:700}.suona .seg{max-width:280px}
+.rigaC{grid-template-columns:minmax(0,1fr) 210px}.rigaC .seg button{padding-inline:4px}.tuttaA{border-bottom:2px solid var(--c);padding-bottom:4px}.tuttaA h3{margin:0}
+.chiC small{display:block}
+.carico{margin:22px 0}.carico h2{font-size:20px;margin:0 0 8px}.carico>div{display:grid;grid-template-columns:90px minmax(0,1fr) 260px;gap:12px;align-items:center;margin:6px 0}.carico small{color:var(--mute);font-size:14px}
+.tacche{display:flex;gap:2px;height:20px}.tacche i{border-radius:4px;box-sizing:border-box}.tacche .f{background:var(--k)}.tacche .p{background:color-mix(in srgb,var(--k) 45%,var(--bg))}.tacche .l{border:2px dashed color-mix(in srgb,var(--k) 50%,var(--bg))}.tacche i[style="width:0%"]{display:none}
+@media(max-width:600px){.carico>div{grid-template-columns:90px minmax(0,1fr)}.carico small{grid-column:1/-1}.rigaC{grid-template-columns:minmax(0,1fr) 186px}}
