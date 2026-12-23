@@ -45,8 +45,8 @@ const manda = (n, md, sha, msg, p = `progetti/${n}.md`) => gh(p, { method: 'PUT'
 async function carica() {
   const facoltativo = p => file(p).then(x => JSON.parse(x.testo)).catch(e => { if (e.status === 401) throw e; return null; });
   const vecchio = piano && sporcoPiano() ? { b: PI.leggi(JSON.parse(pianoBase)), m: piano } : null;
-  const [elenco, p, st, vs, pn] = await Promise.all([gh('progetti'), facoltativo('pannello.json'), facoltativo('storia.json'), gh('viste').catch(() => []), file('piano.json').catch(e => { if (e.status === 404) return null; throw e; })]);
-  mettiPiano(pn, vecchio);
+  const [elenco, p, st, vs, pn, mac] = await Promise.all([gh('progetti'), facoltativo('pannello.json'), facoltativo('storia.json'), gh('viste').catch(() => []), file('piano.json').catch(e => { if (e.status === 404) return null; throw e; }), facoltativo('stato-mac.json')]);
+  statoMac = mac; mettiPiano(pn, vecchio);
   extra = p; storia = st || {}; nomiViste = vs.map(f => f.name.replace(/\.json$/, '')); vistePrg = {};
   const lette = await Promise.all(elenco.filter(f => f.name.endsWith('.md')).map(async f => { const x = await file('progetti/' + f.name); return [f.name.slice(0, -3), { sha: x.sha, md: x.testo, s: S.leggi(x.testo) }]; }));
   schede = Object.fromEntries(lette);
@@ -78,22 +78,27 @@ async function salvaPiano(tent = 0) {
   catch (e) { if ((e.status === 409 || e.status === 422) && tent < 2) { try { mettiPiano(await file('piano.json'), { b: PI.leggi(JSON.parse(pianoBase)), m: piano }); if (pianoErr) throw new Error(pianoErr); return await salvaPiano(tent + 1); } catch (e2) { avvisa('Non salvato: ' + e2.message); } } else avvisa('Non salvato: ' + e.message + '. Le modifiche restano qui.'); }
   finally { salvando = false; if (rotta().luogo === 'piano') dPiano(); }
 }
-let suona = ''; // '' | 'chiede' | 'invio' | 'fatto'
+let statoMac = null, suonaC = 0, suona = ''; // '' | 'chiede' | 'invio' | 'fatto'
 /* Fai partire ora: scrive sveglia.json, un workflow lo trasforma in un commento che sveglia Claude (supervisione/docs/campanello.md) */
 async function faiPartire() {
   suona = 'invio'; dPiano();
   try {
     if (sporcoPiano()) { await salvaPiano(); if (sporcoPiano()) throw new Error('il piano non si è salvato'); }
-    const f = await file('sveglia.json'), j = JSON.parse(f.testo); j.quando = new Date().toISOString().slice(0, 19) + 'Z'; j.prova = false;
-    await manda('', JSON.stringify(j) + '\n', f.sha, 'pannello: fai partire ora', 'sveglia.json'); suona = 'fatto'; setTimeout(() => { if (suona === 'fatto') { suona = ''; dPiano(); } }, 60000);
+    const c = piano.conti[suonaC], dove = suonaC ? `sveglia-${c.id}.json` : 'sveglia.json', f = await file(dove).catch(e => { if (suonaC && e.status === 404) return null; throw e; }), j = f ? JSON.parse(f.testo) : {}; j.quando = new Date().toISOString().slice(0, 19) + 'Z'; j.prova = false;
+    await manda('', JSON.stringify(j) + '\n', f?.sha, 'pannello: fai partire ora', dove); suona = 'fatto'; setTimeout(() => { if (suona === 'fatto') { suona = ''; dPiano(); } }, 60000);
   } catch (e) { suona = ''; avvisa('Non partito: ' + (e.status === 404 ? 'il campanello non è ancora pronto' : e.message) + '.'); }
   if (rotta().luogo === 'piano') dPiano();
 }
+const vistoMac = () => { const m = statoMac?.visto ? (Date.now() - Date.parse(statoMac.visto)) / 36e5 : Infinity; return { c: statoMac, vivo: m < 8, ore: Math.round(m) }; };
+function dMac() { const v = vistoMac(), t = v.c?.turno; return !v.c ? 'non ancora collegato' : `${v.vivo ? 'collegato' : `non risponde da ${v.ore} ore`}${t ? ` · ultimo turno ${quando(t.quando)}: ${t.esito}` : ''}`; }
 function dSuona() {
-  const c = piano.conti[0], x = PI.subito(piano, (extra?.lavori || []).filter(([n]) => !schede[n] || !fermoP(n)), c.id, roma().slice(0, 10));
-  if (suona === 'fatto') return `<div class="suona"><p role="status"><b>Claude è stato svegliato.</b> Il lavoro fatto comparirà qui quando finisce.</p></div>`;
-  if (!suona) return `<div class="suona"><button type="button" class="primo" data-a="suona" id="suona" ${x && !pianoErr ? '' : 'disabled'}>Fai partire ora</button>${x ? '' : `<span class="hint">${esc(c.nome)} oggi è in pausa.</span>`}</div>`;
-  return `<div class="suona aperto" style="--c:${x?.p && schede[x.p] ? areaVar(x.p) : 'var(--a9)'}"><p>${x?.p || x?.t ? `<b>${esc(titoloP(x.p))}</b><br>${esc((x.t || 'Il prossimo passo autorizzato').replace(/[*`~]/g, ''))}` : 'Nessun lavoro in programma: Claude recepirà solo le tue modifiche.'}</p><p class="hint">Lo fa subito ${esc(c.nome)}, come turno in più: consuma il suo limite. Prima recepisce le schede che hai modificato.${sporcoPiano() ? ' Il piano viene salvato.' : ''}</p><div class="tasti"><button type="button" class="primo" data-a="suonasi" id="suonasi" ${suona === 'invio' ? 'disabled' : ''}>${suona === 'invio' ? 'Sveglio Claude…' : 'Sì, parti'}</button><button type="button" data-a="suonano" ${suona === 'invio' ? 'disabled' : ''}>No</button></div></div>`;
+  if (suonaC >= piano.conti.length) suonaC = 0;
+  const c = piano.conti[suonaC], x = PI.subito(piano, (extra?.lavori || []).filter(([n]) => !schede[n] || !fermoP(n)), c.id, roma().slice(0, 10)), mac = c.id === 'mac', scollegato = mac && !statoMac, no = !x || scollegato || (suonaC && !mac), inv = suona === 'invio';
+  if (suona === 'fatto') return `<div class="suona"><p role="status"><b>${mac ? 'Sveglia inviata al Mac.' : 'Claude è stato svegliato.'}</b> ${mac ? 'Parte entro un paio di minuti, se è acceso.' : ''} Il lavoro fatto comparirà qui quando finisce.</p></div>`;
+  if (!suona) return `<div class="suona"><button type="button" class="primo" data-a="suona" id="suona" ${pianoErr ? 'disabled' : ''}>Fai partire ora</button></div>`;
+  return `<div class="suona aperto" style="--c:${x?.p && schede[x.p] ? areaVar(x.p) : 'var(--a9)'}">${piano.conti.length > 1 ? `<div class="seg">${piano.conti.map((y, i) => `<button type="button" id="su-${esc(y.id)}" aria-pressed="${i === suonaC}" data-a="suonac" data-k="${i}" ${inv ? 'disabled' : ''}>${esc(y.nome)}</button>`).join('')}</div>` : ''}
+   ${mac ? `<p class="hint">Mac: ${esc(dMac())}</p>` : ''}<p>${scollegato ? 'Prima va installato il guardiano sul Mac: <a href="https://github.com/pietrofabbri/supervisione/blob/main/prompt/locale.md" target="_blank" rel="noopener">prompt Mac 0</a>.' : no ? `${esc(c.nome)} ${x ? 'non si può svegliare da qui' : 'oggi è in pausa'}.` : x.p || x.t ? `<b>${esc(titoloP(x.p))}</b><br>${esc((x.t || 'Il prossimo passo autorizzato').replace(/[*`~]/g, ''))}` : mac ? 'Niente di deciso: controlla le registrazioni del diario.' : 'Nessun lavoro in programma: Claude recepirà solo le tue modifiche.'}</p>
+   ${no ? '' : `<p class="hint">Un turno in più: consuma il limite di ${esc(c.nome)}.${sporcoPiano() ? ' Il piano viene salvato.' : ''}</p>`}<div class="tasti"><button type="button" class="primo" data-a="suonasi" id="suonasi" ${inv || no ? 'disabled' : ''}>${inv ? 'Invio…' : 'Sì, parti'}</button><button type="button" data-a="suonano" ${inv ? 'disabled' : ''}>No</button></div></div>`;
 }
 const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], nomeG = g => GG[new Date(g + 'T12:00:00Z').getUTCDay()], lunedi = g => PI.piu(g, -((new Date(g + 'T12:00:00Z').getUTCDay() + 6) % 7)), diff = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
 const titoloP = n => schede[n] ? viva(n).titolo.replace(/\s*\(.*\)$/, '') : n || 'Senza progetto';
@@ -120,7 +125,7 @@ function dPiano() {
   const v = voceSel && piano.voci.find(x => x.id === voceSel);
   $('piano').innerHTML = `${pianoErr ? `<p class="tag flag">${esc(pianoErr)}</p>` : ''}<div class="pgiu"><button type="button" data-a="sett" data-k="-7" aria-label="Settimana prima">‹</button><h1>${esc(quando(giorni_[0]))} – ${esc(quando(giorni_[6]))}</h1><button type="button" data-a="sett" data-k="7" aria-label="Settimana dopo">›</button><button type="button" data-a="sett" data-k="0">Oggi</button></div>${dSuona()}
    <div class="striscia">${giorni_.map(g => `<button type="button" data-a="giorno" data-g="${g}" aria-pressed="${g === giornoSel}" class="${g === oggi ? 'oggiG' : ''}"><small>${nomeG(g)}</small><b>${+g.slice(8)}</b><span>${piano.conti.map((c, i) => `<i class="k${i}" style="--n:${f[g] ? f[g][c.id].dentro.length + f[g][c.id].libere.length : fattiIl(g, c.id).length}"></i>`).join('')}</span></button>`).join('')}</div>
-   <div class="settimana"><div class="testeG"><span></span>${giorni_.map(g => `<b class="${g === oggi ? 'oggiG' : ''}">${nomeG(g)} ${+g.slice(8)}</b>`).join('')}</div>${piano.conti.map((c, i) => `<div class="conto k${i}"><div class="chiC"><b>${esc(c.nome)}</b><small>${esc(c.orari.join(' · ') || 'nessun orario')}</small></div>${giorni_.map(g => cella(g, c)).join('')}</div>`).join('')}</div>
+   <div class="settimana"><div class="testeG"><span></span>${giorni_.map(g => `<b class="${g === oggi ? 'oggiG' : ''}">${nomeG(g)} ${+g.slice(8)}</b>`).join('')}</div>${piano.conti.map((c, i) => `<div class="conto k${i}"><div class="chiC"><b>${esc(c.nome)}</b><small>${esc(c.orari.join(' · ') || 'nessun orario')}</small>${c.id === 'mac' ? `<small class="${vistoMac().vivo ? '' : 'spento'}">${esc(dMac())}</small>` : ''}</div>${giorni_.map(g => cella(g, c)).join('')}</div>`).join('')}</div>
    <p class="legP"><span class="lav fissa">deciso da te</span><span class="lav prevista">previsto: toccalo per fissarlo</span><span class="lav fatta">✓ fatto</span></p>
    ${v ? moduloVoce(v) : ''}
    <details class="gruppo" data-g="chi" ${gruppi.has('chi') ? 'open' : ''}><summary><b>Chi fa cosa</b><span>${piano.conti.map(c => `${esc(c.nome)}: ${Object.keys(schede).filter(n => PI.contoDi(piano, n) === c.id).length} progetti`).join(' · ')}</span></summary><div class="dentro chi2">${areeVive().map(a => `<div style="--c:${coloreArea(a)}"><h3><i></i>${esc(a)}</h3>${Object.keys(schede).filter(n => area(n) === a).sort().map(n => `<div class="rigaC"><span>${esc(titoloP(n))}</span><div class="seg">${piano.conti.map(c => `<button type="button" id="co-${esc(n)}-${esc(c.id)}" aria-pressed="${PI.contoDi(piano, n) === c.id}" data-a="conto" data-n="${esc(n)}" data-k="${esc(c.id)}">${esc(c.nome)}</button>`).join('')}</div></div>`).join('')}</div>`).join('')}</div></details>
@@ -146,6 +151,7 @@ function clicPiano(t) {
   if (d.voce) { voceSel = voceSel === d.voce ? null : d.voce; return mostraModulo(); }
   if (d.prev) { const [p, tt, g, c] = JSON.parse(d.prev); aggVoce(p, S.piano(tt), g, c); return mostraModulo(); }
   if (a === 'suona') { suona = 'chiede'; dPiano(); return $('suonasi')?.focus({ preventScroll: true }); }
+  if (a === 'suonac') { suonaC = +d.k; return dPiano(); }
   if (a === 'suonano') { suona = ''; return dPiano(); }
   if (a === 'suonasi') return suona === 'invio' ? null : faiPartire();
   if (a === 'sett') { settimana0 = +d.k ? PI.piu(settimana0, +d.k) : lunedi(roma().slice(0, 10)); if (!+d.k) giornoSel = roma().slice(0, 10); return dPiano(); }

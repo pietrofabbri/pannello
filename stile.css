@@ -254,3 +254,4 @@ th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertic
 @media(max-width:600px){.nome.zona{display:none}}
 .suona{margin:0 0 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.suona.aperto{display:block;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 12%,var(--bg));border-radius:16px;padding:12px 18px 16px;max-width:620px}.suona p{margin:4px 0}
 .lav.fatta,.lav.fatta *{text-decoration:none}.striscia button{overflow:hidden}.striscia i{max-width:22px}
+.chiC small.spento{color:var(--cor);font-weight:700}.suona .seg{max-width:280px}
