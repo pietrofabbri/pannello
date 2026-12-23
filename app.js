@@ -233,7 +233,8 @@ async function salva(n, tentativo = 0) {
 
 /* ---------- cosa aspetta Pietro ---------- */
 // «rivedere e unire» non si conta due volte: se c'è il branch, parla il branch
-const attende = (s, n) => s.obiettivi.flatMap(o => o.voci.filter((v, i) => v.chi === 'pietro' && !v.fatto && o.voci.slice(0, i).every(w => w.fatto || w.chi === 'auto')).map(v => ({ t: v.t, o: o.titolo }))).filter(v => !(n && /^rivedere e unire/i.test(v.t) && revisioni(n).length));
+const piuAvanti = t => (t.match(/\(dal (\d{4}-\d\d-\d\d)\)\s*$/)?.[1] || '') > roma().slice(0, 10); // «(dal 2027-01-18)»: fino a quel giorno non aspetta nessuno
+const attende = (s, n) => s.obiettivi.flatMap(o => o.voci.filter((v, i) => v.chi === 'pietro' && !v.fatto && !piuAvanti(v.t) && o.voci.slice(0, i).every(w => w.fatto || w.chi === 'auto')).map(v => ({ t: v.t, o: o.titolo }))).filter(v => !(n && /^rivedere e unire/i.test(v.t) && revisioni(n).length));
 const revisioni = n => (extra?.revisioni || []).filter(r => r[0] === n);
 const linkRev = ([, repo, b]) => `<a href="${GH}pietrofabbri/${esc(repo)}/compare/${b.split('/').map(encodeURIComponent).join('/')}" rel="noreferrer">${esc(repo)} · ${esc(b)}</a>`;
 const lista = (a, vuoto, n = 5, tag = 'ul') => !a.length ? `<p>${vuoto}</p>` : `<${tag}>${a.slice(0, n).map(x => `<li>${x}</li>`).join('')}</${tag}>${a.length > n ? `<details class="piu"><summary>Mostra altri ${a.length - n}</summary><${tag}${tag === 'ol' ? ` start="${n + 1}"` : ''}>${a.slice(n).map(x => `<li>${x}</li>`).join('')}</${tag}></details>` : ''}`;
