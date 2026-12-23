@@ -78,6 +78,23 @@ async function salvaPiano(tent = 0) {
   catch (e) { if ((e.status === 409 || e.status === 422) && tent < 2) { try { mettiPiano(await file('piano.json'), { b: PI.leggi(JSON.parse(pianoBase)), m: piano }); if (pianoErr) throw new Error(pianoErr); return await salvaPiano(tent + 1); } catch (e2) { avvisa('Non salvato: ' + e2.message); } } else avvisa('Non salvato: ' + e.message + '. Le modifiche restano qui.'); }
   finally { salvando = false; if (rotta().luogo === 'piano') dPiano(); }
 }
+let suona = ''; // '' | 'chiede' | 'invio' | 'fatto'
+/* Fai partire ora: scrive sveglia.json, un workflow lo trasforma in un commento che sveglia Claude (supervisione/docs/campanello.md) */
+async function faiPartire() {
+  suona = 'invio'; dPiano();
+  try {
+    if (sporcoPiano()) { await salvaPiano(); if (sporcoPiano()) throw new Error('il piano non si è salvato'); }
+    const f = await file('sveglia.json'), j = JSON.parse(f.testo); j.quando = new Date().toISOString().slice(0, 19) + 'Z'; j.prova = false;
+    await manda('', JSON.stringify(j) + '\n', f.sha, 'pannello: fai partire ora', 'sveglia.json'); suona = 'fatto'; setTimeout(() => { if (suona === 'fatto') { suona = ''; dPiano(); } }, 60000);
+  } catch (e) { suona = ''; avvisa('Non partito: ' + (e.status === 404 ? 'il campanello non è ancora pronto' : e.message) + '.'); }
+  if (rotta().luogo === 'piano') dPiano();
+}
+function dSuona() {
+  const c = piano.conti[0], x = PI.subito(piano, (extra?.lavori || []).filter(([n]) => !schede[n] || !fermoP(n)), c.id, roma().slice(0, 10));
+  if (suona === 'fatto') return `<div class="suona"><p role="status"><b>Claude è stato svegliato.</b> Il lavoro fatto comparirà qui quando finisce.</p></div>`;
+  if (!suona) return `<div class="suona"><button type="button" class="primo" data-a="suona" id="suona" ${x && !pianoErr ? '' : 'disabled'}>Fai partire ora</button>${x ? '' : `<span class="hint">${esc(c.nome)} oggi è in pausa.</span>`}</div>`;
+  return `<div class="suona aperto" style="--c:${x?.p && schede[x.p] ? areaVar(x.p) : 'var(--a9)'}"><p>${x?.p || x?.t ? `<b>${esc(titoloP(x.p))}</b><br>${esc((x.t || 'Il prossimo passo autorizzato').replace(/[*`~]/g, ''))}` : 'Nessun lavoro in programma: Claude recepirà solo le tue modifiche.'}</p><p class="hint">Lo fa subito ${esc(c.nome)}, come turno in più: consuma il suo limite. Prima recepisce le schede che hai modificato.${sporcoPiano() ? ' Il piano viene salvato.' : ''}</p><div class="tasti"><button type="button" class="primo" data-a="suonasi" id="suonasi" ${suona === 'invio' ? 'disabled' : ''}>${suona === 'invio' ? 'Sveglio Claude…' : 'Sì, parti'}</button><button type="button" data-a="suonano" ${suona === 'invio' ? 'disabled' : ''}>No</button></div></div>`;
+}
 const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'], nomeG = g => GG[new Date(g + 'T12:00:00Z').getUTCDay()], lunedi = g => PI.piu(g, -((new Date(g + 'T12:00:00Z').getUTCDay() + 6) % 7)), diff = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
 const titoloP = n => schede[n] ? viva(n).titolo.replace(/\s*\(.*\)$/, '') : n || 'Senza progetto';
 function fattiIl(g, c) { return Object.entries(storia).flatMap(([n, x]) => (x.sessioni || []).filter(r => r[0] === g && (/^\s*mac\b/i.test(r[1]) ? 'mac' : 'browser') === c).map(r => ({ p: n, t: r[1] }))); }
@@ -101,7 +118,7 @@ function dPiano() {
      ${g >= oggi && !prima ? `<button type="button" class="agg" data-a="nuovavoce" data-g="${g}" data-n="${esc(c.id)}" id="ag-${g}-${esc(c.id)}" aria-label="Aggiungi un lavoro il ${esc(quando(g))}, ${esc(c.nome)}">+</button>` : ''}</div>`;
   };
   const v = voceSel && piano.voci.find(x => x.id === voceSel);
-  $('piano').innerHTML = `${pianoErr ? `<p class="tag flag">${esc(pianoErr)}</p>` : ''}<div class="pgiu"><button type="button" data-a="sett" data-k="-7" aria-label="Settimana prima">‹</button><h1>${esc(quando(giorni_[0]))} – ${esc(quando(giorni_[6]))}</h1><button type="button" data-a="sett" data-k="7" aria-label="Settimana dopo">›</button><button type="button" data-a="sett" data-k="0">Oggi</button></div>
+  $('piano').innerHTML = `${pianoErr ? `<p class="tag flag">${esc(pianoErr)}</p>` : ''}<div class="pgiu"><button type="button" data-a="sett" data-k="-7" aria-label="Settimana prima">‹</button><h1>${esc(quando(giorni_[0]))} – ${esc(quando(giorni_[6]))}</h1><button type="button" data-a="sett" data-k="7" aria-label="Settimana dopo">›</button><button type="button" data-a="sett" data-k="0">Oggi</button></div>${dSuona()}
    <div class="striscia">${giorni_.map(g => `<button type="button" data-a="giorno" data-g="${g}" aria-pressed="${g === giornoSel}" class="${g === oggi ? 'oggiG' : ''}"><small>${nomeG(g)}</small><b>${+g.slice(8)}</b><span>${piano.conti.map((c, i) => `<i class="k${i}" style="--n:${f[g] ? f[g][c.id].dentro.length + f[g][c.id].libere.length : fattiIl(g, c.id).length}"></i>`).join('')}</span></button>`).join('')}</div>
    <div class="settimana"><div class="testeG"><span></span>${giorni_.map(g => `<b class="${g === oggi ? 'oggiG' : ''}">${nomeG(g)} ${+g.slice(8)}</b>`).join('')}</div>${piano.conti.map((c, i) => `<div class="conto k${i}"><div class="chiC"><b>${esc(c.nome)}</b><small>${esc(c.orari.join(' · ') || 'nessun orario')}</small></div>${giorni_.map(g => cella(g, c)).join('')}</div>`).join('')}</div>
    <p class="legP"><span class="lav fissa">deciso da te</span><span class="lav prevista">previsto: toccalo per fissarlo</span><span class="lav fatta">✓ fatto</span></p>
@@ -128,6 +145,9 @@ function clicPiano(t) {
   const d = t.dataset, a = d.a, v = voceSel && piano.voci.find(x => x.id === voceSel);
   if (d.voce) { voceSel = voceSel === d.voce ? null : d.voce; return mostraModulo(); }
   if (d.prev) { const [p, tt, g, c] = JSON.parse(d.prev); aggVoce(p, S.piano(tt), g, c); return mostraModulo(); }
+  if (a === 'suona') { suona = 'chiede'; dPiano(); return $('suonasi')?.focus({ preventScroll: true }); }
+  if (a === 'suonano') { suona = ''; return dPiano(); }
+  if (a === 'suonasi') return suona === 'invio' ? null : faiPartire();
   if (a === 'sett') { settimana0 = +d.k ? PI.piu(settimana0, +d.k) : lunedi(roma().slice(0, 10)); if (!+d.k) giornoSel = roma().slice(0, 10); return dPiano(); }
   if (a === 'giorno') { giornoSel = d.g; return dPiano(); }
   if (a === 'turni') { piano.turni[d.g] = { ...piano.turni[d.g], [d.n]: Math.max(0, Math.min(6, PI.turni(piano, d.g, d.n) + +d.k)) }; const c = piano.conti.find(x => x.id === d.n); if (piano.turni[d.g][d.n] === c.orari.length) { delete piano.turni[d.g][d.n]; if (!Object.keys(piano.turni[d.g]).length) delete piano.turni[d.g]; } return dPiano(); }

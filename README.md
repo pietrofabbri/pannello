@@ -14,7 +14,7 @@ La pagina si apre anche dentro [2b-app](https://github.com/pietrofabbri/2b-app) 
 - `scheda.js`: legge, scrive e unisce le schede Markdown. Le stesse regole sono in `supervisione/strumenti/pannello.py`: vanno cambiate insieme.
 - `viste.js`: le viste speciali (tappe, griglia, barre, tabella, cifre), generiche per ogni progetto.
 - `scena.js`: il disegno 3D (mappa dei progetti, salita di un progetto), senza librerie.
-- `piano.js`: il piano dei giorni: turni, previsione, unione. Le stesse regole sono in `supervisione/strumenti/piano.py`: vanno cambiate insieme.
+- `piano.js`: il piano dei giorni: turni, previsione, unione, "Fai partire ora". Le stesse regole sono in `supervisione/strumenti/piano.py`: vanno cambiate insieme.
 - `app.js`: mappa, piano, elenchi, pagina di progetto, salvataggio.
 
 ## Prove

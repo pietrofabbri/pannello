@@ -32,6 +32,13 @@
     } }
     return out;
   }
-  const api = { leggi, scrivi, unisci, previsione, turni, contoDi, piu, giornoOk, oraOk };
+  /* cosa parte premendo "Fai partire ora": arretrati e lavori di oggi, poi il primo deciso per i prossimi giorni, poi la coda. null = oggi in pausa, {} = niente da fare */
+  function subito(p, lavori, conto, oggi) {
+    if (p.turni[oggi]?.[conto] === 0) return null;
+    const a = p.voci.filter(v => v.c === conto && v.s !== 'fatto' && v.s !== 'bloccato'), i = v => a.indexOf(v), mie = a.filter(v => v.g <= oggi).sort((x, y) => (x.g === oggi) - (y.g === oggi) || i(x) - i(y));
+    const v = mie[0] || [...a].sort((x, y) => x.g.localeCompare(y.g) || i(x) - i(y))[0]; if (v) return { p: v.p, t: v.t };
+    const l = lavori.find(([n]) => contoDi(p, n) === conto); return l ? { p: l[0], t: l[1] } : {};
+  }
+  const api = { subito, leggi, scrivi, unisci, previsione, turni, contoDi, piu, giornoOk, oraOk };
   if (typeof module !== 'undefined') module.exports = api; else radice.Piano = api;
 })(typeof self !== 'undefined' ? self : this);
