@@ -34,7 +34,7 @@
   }
   const nomeVista = v => v.nome || v.titolo;
   function disegna(viste, st) {
-    return viste.filter(v => T[v.tipo]).map((v, i) => `<section class="band ${i % 2 ? 'fondo' : ''}" id="v-${esc(v.id)}"><div class="in"><h2>${esc(v.titolo)}</h2>${v.intro ? `<p class="lead">${inl(v.intro)}</p>` : ''}<div data-vista="${esc(v.id)}">${sicura(v, st, viste)}</div>${v.nota ? `<p class="hint">${inl(v.nota)}</p>` : ''}</div></section>`).join('');
+    return viste.filter(v => T[v.tipo]).map((v, i) => `<section class="band" id="v-${esc(v.id)}"><div class="in"><h2>${esc(v.titolo)}</h2>${v.intro ? `<p class="lead">${inl(v.intro)}</p>` : ''}<div data-vista="${esc(v.id)}">${sicura(v, st, viste)}</div>${v.nota ? `<p class="hint">${inl(v.nota)}</p>` : ''}</div></section>`).join('');
   }
   function sicura(v, st, viste) { try { return T[v.tipo](v, st, viste); } catch (e) { return `<p class="hint">Vista non leggibile (${esc(e.message)}).</p>`; } }
 
