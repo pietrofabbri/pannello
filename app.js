@@ -36,7 +36,11 @@ async function gh(path, opt = {}) {
   let r;
   try { r = await fetch(API + path, { ...opt, cache: 'no-store', headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } }); }
   catch (e) { throw Object.assign(new Error('GitHub non raggiungibile, controlla la connessione'), { status: 0 }); }
-  if (!r.ok) throw Object.assign(new Error({ 401: 'token non valido o scaduto', 403: 'il token non ha il permesso, o troppe richieste: riprova tra poco', 404: 'file non trovato: il token vede la repo supervisione?' }[r.status] || 'GitHub risponde errore ' + r.status), { status: r.status });
+  if (!r.ok) {
+    const msg = await r.json().then(x => x.message || '', () => ''), limite = r.status === 429 || (r.status === 403 && (r.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(msg)));
+    const fine = +r.headers.get('retry-after') ? Date.now() + r.headers.get('retry-after') * 1000 : r.headers.get('x-ratelimit-reset') * 1000;
+    throw Object.assign(new Error(limite ? `GitHub chiede una pausa per troppe richieste: riprova ${fine ? 'dopo le ' + new Date(fine).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : 'tra qualche minuto'}` : { 401: 'token non valido o scaduto', 403: 'il token non può scrivere nella repo supervisione. Su GitHub apri il token, premi Edit e metti Contents: Read and write', 404: 'file non trovato: il token vede la repo supervisione?' }[r.status] || `GitHub ha un problema (errore ${r.status}): riprova tra poco`), { status: r.status });
+  }
   return r.json();
 }
 const file = async p => { const x = await gh(p); return { sha: x.sha, testo: b64dec(x.content) }; };
@@ -44,7 +48,7 @@ const manda = (n, md, sha, msg, p = `progetti/${n}.md`) => gh(p, { method: 'PUT'
 
 async function carica() {
   const facoltativo = p => file(p).then(x => JSON.parse(x.testo)).catch(e => { if (e.status === 401) throw e; return null; });
-  const vecchio = piano && sporcoPiano() ? { b: PI.leggi(JSON.parse(pianoBase)), m: piano } : null;
+  const vecchio = piano && sporcoPiano() ? { b: PI.leggi(JSON.parse(pianoBase)), m: piano } : pianoConservato();
   const [elenco, p, st, vs, pn, mac] = await Promise.all([gh('progetti'), facoltativo('pannello.json'), facoltativo('storia.json'), gh('viste').catch(() => []), file('piano.json').catch(e => { if (e.status === 404) return null; throw e; }), facoltativo('stato-mac.json')]);
   statoMac = mac; mettiPiano(pn, vecchio);
   extra = p; storia = st || {}; nomiViste = vs.map(f => f.name.replace(/\.json$/, '')); vistePrg = {};
@@ -67,6 +71,8 @@ function recupera() {
 }
 
 /* ---------- piano dei giorni ---------- */
+function conservaPiano() { try { sporcoPiano() ? sessionStorage.setItem('pannello-piano', JSON.stringify({ b: JSON.parse(pianoBase), m: piano })) : sessionStorage.removeItem('pannello-piano'); } catch (e) {} }
+function pianoConservato() { try { const x = JSON.parse(sessionStorage.getItem('pannello-piano')); return x ? { b: PI.leggi(x.b), m: PI.leggi(x.m) } : null; } catch (e) { return null; } }
 const sporcoPiano = () => !!piano && PI.scrivi(piano) !== PI.scrivi(PI.leggi(JSON.parse(pianoBase)));
 function mettiPiano(x, mie) { // mie = { b: da dove sono partito, m: la mia versione }
   pianoErr = ''; let j = {}; try { j = x ? JSON.parse(x.testo) : {}; } catch (e) { pianoErr = 'piano.json non è leggibile: correggilo su GitHub prima di pianificare.'; }
@@ -74,9 +80,9 @@ function mettiPiano(x, mie) { // mie = { b: da dove sono partito, m: la mia vers
 }
 async function salvaPiano(tent = 0) {
   if (salvando && !tent) return; salvando = true; if (!tent) dPiano(); const md = PI.scrivi(piano, new Date().toISOString().slice(0, 16) + 'Z');
-  try { const r = await manda('', md, pianoSha, 'pannello: piano aggiornato dalla pagina', 'piano.json'); pianoSha = r.content.sha; piano = PI.leggi(JSON.parse(md)); pianoBase = md; avvisa('Piano salvato su GitHub. Vale dal prossimo turno.'); }
+  try { const r = await manda('', md, pianoSha, 'pannello: piano aggiornato dalla pagina', 'piano.json'); pianoSha = r.content.sha; piano.aggiornato = JSON.parse(md).aggiornato; pianoBase = md; /* piano resta quello sullo schermo: può essere cambiato durante l'invio */ avvisa('Piano salvato su GitHub. Vale dal prossimo turno.'); }
   catch (e) { if ((e.status === 409 || e.status === 422) && tent < 2) { try { mettiPiano(await file('piano.json'), { b: PI.leggi(JSON.parse(pianoBase)), m: piano }); if (pianoErr) throw new Error(pianoErr); return await salvaPiano(tent + 1); } catch (e2) { avvisa('Non salvato: ' + e2.message); } } else avvisa('Non salvato: ' + e.message + '. Le modifiche restano qui.'); }
-  finally { salvando = false; if (rotta().luogo === 'piano') dPiano(); }
+  finally { salvando = false; if (rotta().luogo === 'piano') conFuoco(dPiano); conservaPiano(); }
 }
 let statoMac = null, suonaC = 0, suona = ''; // '' | 'chiede' | 'invio' | 'fatto'
 /* Fai partire ora: scrive sveglia.json, un workflow lo trasforma in un commento che sveglia Claude (supervisione/docs/campanello.md) */
@@ -113,7 +119,7 @@ let ditoGiu = false, inSospeso = false;
 document.addEventListener('pointerdown', () => { ditoGiu = true; }, true);
 for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () => { ditoGiu = false; if (inSospeso) setTimeout(() => { if (inSospeso) dPiano(); }); }, true);
 function dPiano() {
-  if (!$('piano')) return; if (ditoGiu) { inSospeso = true; return; } inSospeso = false; leggiAperti($('piano')); const adesso = roma(), oggi = adesso.slice(0, 10); if (!settimana0) settimana0 = lunedi(oggi); const giorni_ = Array.from({ length: 7 }, (_, i) => PI.piu(settimana0, i)); if (!giorni_.includes(giornoSel)) giornoSel = giorni_.includes(oggi) ? oggi : giorni_[0];
+  if (!$('piano')) return; if (ditoGiu) { inSospeso = true; return; } inSospeso = false; conservaPiano(); leggiAperti($('piano')); const adesso = roma(), oggi = adesso.slice(0, 10); if (!settimana0) settimana0 = lunedi(oggi); const giorni_ = Array.from({ length: 7 }, (_, i) => PI.piu(settimana0, i)); if (!giorni_.includes(giornoSel)) giornoSel = giorni_.includes(oggi) ? oggi : giorni_[0];
   const lav = (extra?.lavori || []).filter(([n]) => !schede[n] || !fermoP(n)), f = PI.previsione(piano, lav, adesso, Math.max(1, Math.min(120, diff(oggi, giorni_[6]) + 1))), mod = sporcoPiano(), foc = document.activeElement?.id;
   const cella = (g, c) => {
     const x = f[g]?.[c.id], fisse = piano.voci.filter(v => v.g === g && v.c === c.id), fatte = fisse.filter(v => v.s === 'fatto' || v.s === 'bloccato' || g < oggi), sess = g <= oggi ? fattiIl(g, c.id) : [], n = PI.turni(piano, g, c.id), prima = c.dal && g < c.dal;
@@ -138,6 +144,7 @@ function idee(n) { const s = schede[n] && viva(n); return s ? [...new Set([...S.
 function moduloVoce(v) {
   const l = piano.voci.filter(x => x.g === v.g && x.c === v.c), i = l.indexOf(v);
   return `<section class="modulo ${diff(settimana0, v.g) > 3 ? 'sx' : ''}" id="modulo" style="--c:${schede[v.p] ? areaVar(v.p) : 'var(--a9)'}" aria-label="Lavoro scelto"><div class="tit"><h2>Lavoro</h2><button type="button" class="x" data-a="chiudivoce" aria-label="Chiudi">×</button></div>
+   <div class="spostaG"><button type="button" data-a="vgiorno" data-k="-1" id="vs-ieri" aria-label="Sposta al giorno prima" ${v.g > roma().slice(0, 10) ? '' : 'disabled'}>‹</button><b>${nomeG(v.g)} ${esc(quando(v.g))}</b><button type="button" data-a="vgiorno" data-k="1" id="vs-domani" aria-label="Sposta al giorno dopo">›</button></div>
    <div class="indg"><div><label class="lbl" for="mv-p">Progetto</label><select id="mv-p" data-pv="p"><option value="">Nessuno: lavoro libero</option>${areeVive().map(a => `<optgroup label="${esc(a)}">${Object.keys(schede).filter(n => area(n) === a).sort().map(n => `<option value="${esc(n)}" ${n === v.p ? 'selected' : ''}>${esc(titoloP(n))}</option>`).join('')}</optgroup>`).join('')}</select>
     <label class="lbl" for="mv-t">Cosa fare</label><textarea id="mv-t" data-pv="t" rows="2" placeholder="Vuoto = il prossimo passo di quel progetto">${esc(v.t)}</textarea>${idee(v.p).filter(x => x !== v.t).length ? `<details class="piu"><summary>Scegli tra i passi del progetto</summary><div class="idee">${idee(v.p).filter(x => x !== v.t).slice(0, 12).map(x => `<button type="button" data-a="idea" data-k="${esc(x)}">${inl(x)}</button>`).join('')}</div></details>` : ''}</div>
    <div><span class="lbl">Chi lo fa</span><div class="seg">${piano.conti.map(c => `<button type="button" aria-pressed="${c.id === v.c}" data-a="vconto" data-k="${esc(c.id)}" id="mv-c-${esc(c.id)}">${esc(c.nome)}</button>`).join('')}</div><label class="lbl" for="mv-g">Giorno</label><input type="date" id="mv-g" data-pv="g" value="${v.g}" min="${roma().slice(0, 10)}">
@@ -171,14 +178,15 @@ function clicPiano(t) {
   if (a === 'scartapiano') { piano = PI.leggi(JSON.parse(pianoBase)); voceSel = null; return dPiano(); }
   if (a === 'chiudivoce') { if (v && !v.t && !v.p) piano.voci = piano.voci.filter(x => x !== v); voceSel = null; return dPiano(); }
   if (!v) return;
-  if (a === 'idea') v.t = d.k; else if (a === 'vconto') v.c = d.k; else if (a === 'vvia') { piano.voci = piano.voci.filter(x => x !== v); voceSel = null; }
+  if (a === 'vgiorno') { const g = PI.piu(v.g, +d.k); if (g < roma().slice(0, 10)) return; v.g = giornoSel = g; settimana0 = lunedi(g); }
+  else if (a === 'idea') v.t = d.k; else if (a === 'vconto') v.c = d.k; else if (a === 'vvia') { piano.voci = piano.voci.filter(x => x !== v); voceSel = null; }
   else if (a === 'vcopia') { const g = PI.piu(v.g, 1); aggVoce(v.p, v.t, g, v.c); if (!(g >= settimana0 && g <= PI.piu(settimana0, 6))) settimana0 = lunedi(g); }
   else if (a === 'vsposta') { const l = piano.voci.filter(x => x.g === v.g && x.c === v.c), o = l[l.indexOf(v) + +d.k]; if (!o) return; const i = piano.voci.indexOf(v), j = piano.voci.indexOf(o); [piano.voci[i], piano.voci[j]] = [o, v]; } else return;
   dPiano();
 }
 function campoPiano(e, fine) {
   const t = e.target, v = piano.voci.find(x => x.id === voceSel);
-  if (t.dataset.pv && v) { const k = t.dataset.pv; if (k === 't') { v.t = t.value; if (!fine) return; } else if (!fine) return; else if (k === 'g') { if (!PI.giornoOk(t.value) || t.value < roma().slice(0, 10)) return dPiano(); v.g = t.value; giornoSel = v.g; settimana0 = lunedi(v.g); } else { v.p = t.value; if (v.p) v.c = PI.contoDi(piano, v.p); } return dPiano(); }
+  if (t.dataset.pv && v) { const k = t.dataset.pv; if (k === 't') { v.t = t.value; if (!fine) return conservaPiano(); } else if (!fine) return; else if (k === 'g') { if (!PI.giornoOk(t.value) || t.value < roma().slice(0, 10)) return dPiano(); v.g = t.value; giornoSel = v.g; settimana0 = lunedi(v.g); } else { v.p = t.value; if (v.p) v.c = PI.contoDi(piano, v.p); } return dPiano(); }
   if (t.dataset.pc && fine) { const [i, k] = t.dataset.pc.split('.'), c = piano.conti[+i]; if (k === 'orari') { const l = t.value.split(/[\s,;]+/).filter(Boolean).map(o => o.replace('.', ':').replace(/^(\d):/, '0$1:')); if (l.some(o => !PI.oraOk(o)) || l.length > 6) { avvisa('Scrivi gli orari così: 10:37, 19:37 (al massimo 6).'); return dPiano(); } c.orari = [...new Set(l)].sort(); } else if (k === 'dal') { if (t.value) c.dal = t.value; else delete c.dal; } else c.nome = t.value.trim() || c.nome; dPiano(); }
 }
 document.addEventListener('dragstart', e => { const x = e.target.closest?.('[data-voce]'); if (x) { e.dataTransfer.setData('text/plain', x.dataset.voce); e.dataTransfer.effectAllowed = 'move'; } });
@@ -228,7 +236,13 @@ async function salva(n, tentativo = 0) {
         avvisa(`Nel frattempo su GitHub sono cambiati anche: ${r.conflitti.join(', ')}. Quali tieni?`, `<button data-a="tieni" data-n="${esc(n)}">Le mie</button><button data-a="scarta" data-n="${esc(n)}">Quelle su GitHub</button>`);
       } catch (e2) { avvisa('Non salvato: ' + e2.message + '. Le modifiche restano qui.'); }
     } else avvisa('Non salvato: ' + e.message + '. Le modifiche restano qui.');
-  } finally { salvando = false; if (P() === n) disegnaProgetto(n, true); }
+  } finally { salvando = false; if (P() === n) conFuoco(() => disegnaProgetto(n, true)); }
+}
+
+/* si ridisegna mentre qualcuno scrive: il cursore resta dov'era, e la tastiera del telefono aperta */
+function conFuoco(f) {
+  const e = document.activeElement, id = e?.id, da = e?.selectionStart, a = e?.selectionEnd; f(); const x = id && $(id); if (!x || x.disabled) return;
+  x.focus({ preventScroll: true }); if (typeof da === 'number') try { x.setSelectionRange(da, a); } catch (y) {}
 }
 
 /* ---------- cosa aspetta Pietro ---------- */
@@ -550,7 +564,7 @@ document.addEventListener('click', e => {
   if (a === 'pianta') { piantaSu = !piantaSu; t.setAttribute('aria-pressed', piantaSu); return scena?.pianta(piantaSu); }
   if (a === 'lascia') return legge(null);
   if (a === 'ricarica') return avvia();
-  if (a === 'esci') { if ((Object.keys(bozze).some(sporca) || sporcoPiano()) && !confirm('Ci sono modifiche non salvate: scollegando si perdono. Continuo?')) return; try { localStorage.removeItem('pannello-token'); sessionStorage.removeItem('pannello-bozze'); } catch (x) {} token = null; schede = {}; bozze = {}; piano = null; return avvia(); }
+  if (a === 'esci') { if ((Object.keys(bozze).some(sporca) || sporcoPiano()) && !confirm('Ci sono modifiche non salvate: scollegando si perdono. Continuo?')) return; try { localStorage.removeItem('pannello-token'); sessionStorage.removeItem('pannello-bozze'); sessionStorage.removeItem('pannello-piano'); } catch (x) {} token = null; schede = {}; bozze = {}; piano = null; return avvia(); }
   if (a === 'tieni') { $('avviso').innerHTML = ''; return salva(d.n); }
   if (a === 'scarta') { $('avviso').innerHTML = ''; delete bozze[d.n]; conserva(); return vaiFresco(); }
   if (!n) return;

@@ -170,11 +170,39 @@
     return (testata + s.testa + pezzi.map((z, i) => i < pezzi.length - 1 ? z.raw.replace(/\n*$/, '\n\n') : z.raw.replace(/\n*$/, '\n')).join(''));
   }
 
-  /* Qualcuno ha cambiato la scheda mentre Pietro la modificava: si uniscono le due versioni, parte per parte. */
+  /* Tre versioni di un elenco (di partenza, mia, l'altra), voce per voce: aggiunte e tolte si sommano.
+     null = la stessa voce è cambiata da tutte e due le parti, e deve scegliere Pietro. */
+  const J = JSON.stringify, terzo = (b, m, l) => J(m) === J(l) || J(l) === J(b) ? m : J(m) === J(b) ? l : null;
+  function unisciElenco(b, m, l, chiaveDi, fondi) {
+    const [B, M, L] = [b, m, l].map(x => new Map(x.map(v => [chiaveDi(v), v])));
+    if (B.size < b.length || M.size < m.length || L.size < l.length) return terzo(b, m, l); // voci doppie: non si distinguono
+    const nuove = (X, Y) => [...X.keys()].filter(k => !B.has(k) && !Y.has(k)), uniti = new Map();
+    if ([...B.keys()].some(k => !M.has(k) && !L.has(k)) && nuove(M, L).length && nuove(L, M).length) return null; // riscritta da tutti e due
+    for (const k of new Set([...M.keys(), ...L.keys()])) {
+      if (B.has(k) && !M.has(k)) { if (J(L.get(k)) !== J(B.get(k))) return null; continue; }
+      if (B.has(k) && !L.has(k)) { if (J(M.get(k)) !== J(B.get(k))) return null; continue; }
+      const x = !L.has(k) ? M.get(k) : !M.has(k) ? L.get(k) : terzo(B.get(k), M.get(k), L.get(k)) ?? (fondi ? fondi(B.get(k), M.get(k), L.get(k)) : null);
+      if (x === null || x === undefined) return null; uniti.set(k, x);
+    }
+    const mioOrdine = J([...M.keys()].filter(k => B.has(k))) !== J([...B.keys()].filter(k => M.has(k))), [S1, S2] = (mioOrdine ? [M, L] : [L, M]).map(X => [...X.keys()].filter(k => uniti.has(k))), ord = S1.slice();
+    S2.forEach((k, i) => { if (ord.includes(k)) return; const prima = ord.indexOf(S2[i - 1]), dopo = ord.indexOf(S2[i + 1]); prima >= 0 ? ord.splice(prima + 1, 0, k) : dopo >= 0 ? ord.splice(dopo, 0, k) : ord.push(k); });
+    return ord.map(k => uniti.get(k));
+  }
+  const campi = (b, m, l, f) => { const o = {}; for (const k of Object.keys(m)) { const x = terzo(b?.[k], m[k], l[k]) ?? f?.[k]?.(b?.[k] ?? [], m[k], l[k]) ?? null; if (x === null) return null; o[k] = x; } return o; };
+  const unisciObiettivi = (b, m, l) => unisciElenco(b, m, l, o => una(o.titolo), (x, y, z) => campi(x, y, z, { voci: (p, q, r) => unisciElenco(p, q, r, v => una(v.t), campi) }));
+
+  /* Qualcuno ha cambiato la scheda mentre Pietro la modificava: si uniscono le due versioni, voce per voce. */
   function unisci(base, mia, nuova) {
-    const b = leggi(base), n = leggi(nuova), conflitti = [], J = JSON.stringify;
-    const parti = [['obiettivi', 'obiettivi'], ['vincoli', 'vincoli'], ['ind', 'indicazioni']];
-    for (const [k, nome] of parti) { if (J(mia[k]) === J(b[k])) continue; if (J(n[k]) !== J(b[k]) && J(n[k]) !== J(mia[k])) conflitti.push(nome); n[k] = JSON.parse(J(mia[k])); }
+    const b = leggi(base), n = leggi(nuova), conflitti = [], piene = l => l.map(una).filter(Boolean), se = v => v;
+    const obMiei = mia.obiettivi.filter(o => una(o.titolo) || o.voci.some(v => una(v.t))).map(o => ({ ...o, voci: o.voci.filter(v => una(v.t)) }));
+    const parti = [
+      ['obiettivi', n, 'obiettivi', () => unisciObiettivi(b.obiettivi, obMiei, n.obiettivi), b.obiettivi, mia.obiettivi],
+      ['vincoli', n, 'vincoli', () => unisciElenco(b.vincoli, piene(mia.vincoli), n.vincoli, se), b.vincoli, mia.vincoli],
+      ['output', n.ind, 'output atteso', () => terzo(b.ind.output, mia.ind.output, n.ind.output), b.ind.output, mia.ind.output],
+      ['note', n.ind, 'note', () => terzo(b.ind.note, mia.ind.note, n.ind.note), b.ind.note, mia.ind.note],
+      ['prossime', n.ind, 'prossime cose', () => unisciElenco(b.ind.prossime, piene(mia.ind.prossime), n.ind.prossime, se), b.ind.prossime, mia.ind.prossime],
+      ['decisioni', n.ind, 'decisioni sulla roadmap', () => unisciElenco(b.ind.decisioni, mia.ind.decisioni.filter(utile), n.ind.decisioni, d => d.t), b.ind.decisioni, mia.ind.decisioni]];
+    for (const [k, dove, nome, f, prima, mio] of parti) { if (J(mio) === J(prima)) continue; const x = J(dove[k]) === J(prima) ? mio : f(); if (x === null) conflitti.push(nome); dove[k] = JSON.parse(J(x ?? mio)); }
     for (const k of META) { const x = mia.fm.v[k] || '', y = b.fm.v[k] || '', z = n.fm.v[k] || ''; if (x === y) continue; if (z !== y && z !== x) conflitti.push(k.replace('_', ' ')); n.fm.v[k] = x; }
     return { scheda: n, conflitti };
   }
