@@ -554,6 +554,7 @@ const nuovo = k => k === 'ob' ? { titolo: '', fq: '', voci: [], sotto: [] } : k.
 const idCampo = (k, i) => k.startsWith('voci') ? `v-${k.split('.')[1]}-${i}` : `${k}-${i}`;
 function aggiungi(k, dopo) { const L = elencoDi(bozza(P()).s, k), i = dopo === undefined ? L.length : dopo + 1; cambia(s => elencoDi(s, k).splice(i, 0, nuovo(k)), idCampo(k, i)); if (k === 'ob') { const o = document.querySelector(`[data-g="ob${i}"]`); if (o) { o.open = true; $(idCampo(k, i))?.focus(); } } }
 document.addEventListener('click', e => {
+  if (e.target.closest('#avviso') && !$('avviso').querySelector('button')) { $('avviso').innerHTML = ''; return; } // un avviso senza domande si toglie toccandolo
   const t = e.target.closest('[data-a],[data-voce],[data-prev],[data-area],[data-cella],[data-filtro],[data-carta]'); if (!t) return; const d = t.dataset, a = d.a, n = P();
   if (d.area !== undefined) { filtro.area = d.area; return disegnaElenco(); }
   if (d.cella) { stVista.sel = d.cella; ridisegnaGriglia(t.closest('#det') || t.closest('.carta') ? 'det' : t.id); if (!t.classList.contains('cel')) $('det')?.scrollIntoView({ block: 'center' }); return; }
