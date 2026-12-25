@@ -54,6 +54,7 @@ test('unione: voce per voce, dentro gli obiettivi e le indicazioni', () => {
   A.deepEqual(i.prossime, ['cosa altrui', 'Cosa indicata da fare', 'Voce già chiusa', 'mia cosa']); A.equal(i.output, 'nuovo output'); A.equal(i.note, 'note altrui');
   const o = r.scheda.obiettivi; A.ok(o[0].voci[0].fatto && o[0].voci.some(v => v.t === 'mia voce') && o.at(-1).titolo === 'Altro');
   A.deepEqual(una(a => { a.ind.output = 'a'; }, b => { b.ind.output = 'b'; }).conflitti, ['output atteso']);
+  { const a = S.leggi(FINTA), b = S.leggi(FINTA); a.ind.output = 'a'; a.vincoli.push('mio'); b.ind.output = 'b'; const x = S.unisci(FINTA, a, S.scrivi(b), true).scheda; A.equal(x.ind.output, 'b'); A.ok(x.vincoli.includes('mio')); } // cedo solo dove c'è conflitto
   A.deepEqual(una(a => { a.obiettivi[0].voci[0].t = 'cambiata'; }, b => { b.obiettivi[0].voci[0].fatto = true; }).conflitti, ['obiettivi']); // cambio il testo di una voce che intanto è stata spuntata
   A.deepEqual(una(a => { a.ind.prossime.reverse(); }, b => { b.ind.prossime.push('z'); }).scheda.ind.prossime, ['Voce già chiusa', 'z', 'Cosa indicata da fare']);
   A.deepEqual(una(a => { a.ind.prossime.shift(); }, b => { b.ind.prossime.push('z'); }).scheda.ind.prossime, ['Voce già chiusa', 'z']);

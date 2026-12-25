@@ -17,6 +17,10 @@ La pagina si apre anche dentro [2b-app](https://github.com/pietrofabbri/2b-app) 
 - `piano.js`: il piano dei giorni: turni, previsione, unione, "Fai partire ora". Le stesse regole sono in `supervisione/strumenti/piano.py`: vanno cambiate insieme.
 - `app.js`: mappa, piano, elenchi, pagina di progetto, salvataggio.
 
+## Niente si perde
+
+Le modifiche non salvate alle schede e al piano restano nella scheda del browser (`pannello-bozze`, `pannello-piano`) anche se si esce dalla pagina. Se una scheda è cambiata altrove si unisce voce per voce; si chiede solo quando la stessa voce è cambiata da tutte e due le parti.
+
 ## Prove
 
 ```bash
@@ -26,5 +30,7 @@ node --test test/scheda.test.js test/piano.test.js
 ```bash
 node test/pagina.test.js
 ```
+
+Le prove dentro l'app, su telefono simulato, stanno in `2b-app` (`npm run telefono`).
 
 Il secondo comando apre la pagina in un browser (serve Playwright) con GitHub simulato. Con `DATI=../supervisione` provano anche le schede vere. Nelle prove di questa repo si usano solo dati inventati.

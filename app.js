@@ -230,9 +230,10 @@ async function salva(n, tentativo = 0) {
   } catch (e) {
     if ((e.status === 409 || e.status === 422) && tentativo < 2) {
       try {
-        const x = await file(`progetti/${n}.md`), r = S.unisci(b.base, b.s, x.testo);
+        const x = await file(`progetti/${n}.md`), r = S.unisci(b.base, b.s, x.testo), prima = b.base;
         schede[n] = { sha: x.sha, md: x.testo, s: S.leggi(x.testo) }; b.s = r.scheda; b.base = x.testo; b.sha = x.sha; b.undo = []; b.redo = [];
         if (!r.conflitti.length) return await salva(n, tentativo + 1);
+        b.bivio = { prima, nuova: x.testo };
         avvisa(`Nel frattempo su GitHub sono cambiati anche: ${r.conflitti.join(', ')}. Quali tieni?`, `<button data-a="tieni" data-n="${esc(n)}">Le mie</button><button data-a="scarta" data-n="${esc(n)}">Quelle su GitHub</button>`);
       } catch (e2) { avvisa('Non salvato: ' + e2.message + '. Le modifiche restano qui.'); }
     } else avvisa('Non salvato: ' + e.message + '. Le modifiche restano qui.');
@@ -463,7 +464,7 @@ function dComando(n, forza) {
 function dBarra(n) {
   const b = bozza(n), mod = sporca(n), d = mod ? differenze(n) : [], aperto = $('diff')?.open;
   $('p-barra').hidden = !mod && !b.undo.length && !b.redo.length;
-  $('p-barra').innerHTML = `<div class="in"><button type="button" data-a="annulla" id="annulla" ${b.undo.length ? '' : 'disabled'}>Annulla</button><button type="button" data-a="ripeti" id="ripeti" ${b.redo.length ? '' : 'disabled'}>Ripeti</button>${mod ? `<details id="diff" ${aperto ? 'open' : ''}><summary>${d.length === 1 ? '1 modifica' : d.length + ' modifiche'} non salvate ▾</summary><ul>${d.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '<span style="flex:1">Tutto salvato</span>'}<button type="button" class="primo" data-a="salva" id="salva" ${mod && !salvando ? '' : 'disabled'}>${salvando ? 'Salvo…' : 'Salva'}</button></div>`;
+  $('p-barra').innerHTML = `<div class="in"><button type="button" data-a="annulla" id="annulla" ${b.undo.length ? '' : 'disabled'}>Annulla</button><button type="button" data-a="ripeti" id="ripeti" ${b.redo.length ? '' : 'disabled'}>Ripeti</button>${mod ? `<details id="diff" ${aperto ? 'open' : ''}><summary>${d.length === 1 ? '1 modifica non salvata' : d.length + ' modifiche non salvate'} ▾</summary><ul>${d.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '<span style="flex:1">Tutto salvato</span>'}<button type="button" class="primo" data-a="salva" id="salva" ${mod && !salvando ? '' : 'disabled'}>${salvando ? 'Salvo…' : 'Salva'}</button></div>`;
 }
 function aggiorna() {
   const n = P(); if (!n || disegnato !== n) return; const s = bozza(n).s, D = s.ind.decisioni.filter(S.utile);
@@ -566,7 +567,7 @@ document.addEventListener('click', e => {
   if (a === 'ricarica') return avvia();
   if (a === 'esci') { if ((Object.keys(bozze).some(sporca) || sporcoPiano()) && !confirm('Ci sono modifiche non salvate: scollegando si perdono. Continuo?')) return; try { localStorage.removeItem('pannello-token'); sessionStorage.removeItem('pannello-bozze'); sessionStorage.removeItem('pannello-piano'); } catch (x) {} token = null; schede = {}; bozze = {}; piano = null; return avvia(); }
   if (a === 'tieni') { $('avviso').innerHTML = ''; return salva(d.n); }
-  if (a === 'scarta') { $('avviso').innerHTML = ''; delete bozze[d.n]; conserva(); return vaiFresco(); }
+  if (a === 'scarta') { $('avviso').innerHTML = ''; const b = bozze[d.n]; if (!b?.bivio) return; b.s = S.unisci(b.bivio.prima, b.s, b.bivio.nuova, true).scheda; delete b.bivio; if (sporca(d.n)) return salva(d.n); delete bozze[d.n]; conserva(); return vaiFresco(); } // solo dove c'era conflitto: il resto delle mie modifiche si salva
   if (!n) return;
   if (a === 'salva') return salva(n);
   if (a === 'annulla') return passo('undo', 'redo');
@@ -644,6 +645,8 @@ async function avvia() {
     $('app').innerHTML = `<div class="band"><h2>Non riesco a leggere le schede</h2><p>${esc(e.message)}.</p><button data-a="ricarica">Riprova</button>${tokenApp ? '' : ' <button data-a="esci">Cambia token</button>'}</div>`;
   }
 }
+// il carattere si chiede da qui e non da index.html: lì, con la rete lenta, terrebbe ferma tutta la pagina
+document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800;900&display=swap' }));
 try { token = localStorage.getItem('pannello-token'); } catch (e) {}
 if (DENTRO) {
   // l'app dice quale token vede la repo supervisione: il suo (accesso=app) o quello già salvato qui

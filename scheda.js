@@ -192,7 +192,7 @@
   const unisciObiettivi = (b, m, l) => unisciElenco(b, m, l, o => una(o.titolo), (x, y, z) => campi(x, y, z, { voci: (p, q, r) => unisciElenco(p, q, r, v => una(v.t), campi) }));
 
   /* Qualcuno ha cambiato la scheda mentre Pietro la modificava: si uniscono le due versioni, voce per voce. */
-  function unisci(base, mia, nuova) {
+  function unisci(base, mia, nuova, cedi = false) { // cedi: dove c'è conflitto vale la versione nuova
     const b = leggi(base), n = leggi(nuova), conflitti = [], piene = l => l.map(una).filter(Boolean), se = v => v;
     const obMiei = mia.obiettivi.filter(o => una(o.titolo) || o.voci.some(v => una(v.t))).map(o => ({ ...o, voci: o.voci.filter(v => una(v.t)) }));
     const parti = [
@@ -202,8 +202,8 @@
       ['note', n.ind, 'note', () => terzo(b.ind.note, mia.ind.note, n.ind.note), b.ind.note, mia.ind.note],
       ['prossime', n.ind, 'prossime cose', () => unisciElenco(b.ind.prossime, piene(mia.ind.prossime), n.ind.prossime, se), b.ind.prossime, mia.ind.prossime],
       ['decisioni', n.ind, 'decisioni sulla roadmap', () => unisciElenco(b.ind.decisioni, mia.ind.decisioni.filter(utile), n.ind.decisioni, d => d.t), b.ind.decisioni, mia.ind.decisioni]];
-    for (const [k, dove, nome, f, prima, mio] of parti) { if (J(mio) === J(prima)) continue; const x = J(dove[k]) === J(prima) ? mio : f(); if (x === null) conflitti.push(nome); dove[k] = JSON.parse(J(x ?? mio)); }
-    for (const k of META) { const x = mia.fm.v[k] || '', y = b.fm.v[k] || '', z = n.fm.v[k] || ''; if (x === y) continue; if (z !== y && z !== x) conflitti.push(k.replace('_', ' ')); n.fm.v[k] = x; }
+    for (const [k, dove, nome, f, prima, mio] of parti) { if (J(mio) === J(prima)) continue; const x = J(dove[k]) === J(prima) ? mio : f(); if (x === null) { conflitti.push(nome); if (cedi) continue; } dove[k] = JSON.parse(J(x ?? mio)); }
+    for (const k of META) { const x = mia.fm.v[k] || '', y = b.fm.v[k] || '', z = n.fm.v[k] || ''; if (x === y) continue; if (z !== y && z !== x) { conflitti.push(k.replace('_', ' ')); if (cedi) continue; } n.fm.v[k] = x; }
     return { scheda: n, conflitti };
   }
 
